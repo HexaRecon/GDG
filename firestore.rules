@@ -2,15 +2,24 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
+    // Users can only read and write their own user document.
     match /users/{userId} {
-      allow read: if request.auth != null && request.auth.uid == userId;
-      allow write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
     
+    // Rules for the projects collection
     match /projects/{projectId} {
+      // A user can get a single project if their uid matches the project's userId.
       allow get: if request.auth.uid == resource.data.userId;
+      
+      // A user can list projects if they are querying by their own userId.
+      // This rule specifically allows the query in `src/lib/projects.ts`.
       allow list: if request.auth != null && request.auth.uid == request.query.filters.userId;
+      
+      // A user can create a project if the new project's userId is their own uid.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+      
+      // A user can update or delete a project if they are the owner.
       allow update, delete: if request.auth.uid == resource.data.userId;
     }
   }
