@@ -30,6 +30,8 @@ import {
 } from 'react';
 import { useFirebaseApp } from '../provider';
 import type { UserProfile } from '@/lib/types';
+import { errorEmitter } from '../error-emitter';
+import { FirestorePermissionError } from '../errors';
 
 interface AuthContextType {
   user: User | null;
@@ -72,9 +74,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (doc.exists()) {
           setUserProfile(doc.data() as UserProfile);
         } else {
-          // This might happen briefly if the doc creation is slow
           setUserProfile(null);
         }
+      },
+      (error) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
       });
       return () => unsubscribe();
     } else {
@@ -86,7 +94,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     const firebaseUser = userCredential.user;
     
-    // This updates the auth user object
     await updateProfile(firebaseUser, { displayName });
 
     const userDocRef = doc(firestore, 'users', firebaseUser.uid);
@@ -97,10 +104,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
       planType: 'Free',
     };
-    // This creates the firestore user profile
-    await setDoc(userDocRef, newUserProfile);
     
-    // This makes sure the local user object is also updated
+    setDoc(userDocRef, newUserProfile)
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: newUserProfile
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
+    
     setUser({ ...firebaseUser, displayName });
   };
   
@@ -121,8 +135,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       createdAt: new Date().toISOString(),
       planType: 'Free',
     };
-    // use set with merge to create or update
-    await setDoc(userDocRef, newUserProfile, { merge: true });
+    
+    setDoc(userDocRef, newUserProfile, { merge: true })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: newUserProfile
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
   };
 
   const logout = async () => {
@@ -133,11 +155,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) throw new Error('You must be logged in to update your profile.');
     
     const userDocRef = doc(firestore, 'users', user.uid);
-    await updateDoc(userDocRef, data);
+    updateDoc(userDocRef, data)
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'update',
+                requestResourceData: data
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
 
     if (data.displayName) {
         await updateProfile(user, { displayName: data.displayName });
-        // Force a refresh of the user to get the new displayName
         setUser({ ...user, displayName: data.displayName });
     }
   };
