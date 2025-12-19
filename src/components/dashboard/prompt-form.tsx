@@ -1,11 +1,11 @@
 'use client'
 
-import { useFormState, useFormStatus } from 'react-dom'
+import { useActionState, useFormStatus } from 'react-dom'
 import { createProjectFromPrompt } from '@/app/dashboard/actions'
 import { Textarea } from '@/components/ui/textarea'
 import { Button } from '@/components/ui/button'
 import { Loader2, Wand2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 
@@ -62,7 +62,7 @@ function GenerationStatus() {
 export function PromptForm() {
   const router = useRouter()
   const { toast } = useToast()
-  const [state, formAction] = useFormState(createProjectFromPrompt, {
+  const [state, formAction] = useActionState(createProjectFromPrompt, {
     message: '',
     projectId: null,
   })
