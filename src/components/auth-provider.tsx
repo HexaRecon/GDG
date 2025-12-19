@@ -1,6 +1,6 @@
 'use client'
 
-import { useAuth } from '@/firebase'
+import { useAuth } from '@/firebase/auth/use-user'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { Loader2 } from 'lucide-react'

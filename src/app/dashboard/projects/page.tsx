@@ -1,17 +1,61 @@
-import { getProjects } from '@/lib/projects'
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/firebase/auth/use-user';
+import { getProjects } from '@/lib/projects';
+import type { Project } from '@/lib/types';
 import {
   Card,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
-} from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+} from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import Link from 'next/link';
+import { ArrowRight } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 
-export default async function ProjectsPage() {
-  const projects = await getProjects()
+export default function ProjectsPage() {
+  const { user, loading: authLoading } = useAuth();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user && !authLoading) {
+      getProjects(user.uid)
+        .then((fetchedProjects) => {
+          setProjects(fetchedProjects);
+          setError(null);
+        })
+        .catch((err) => {
+          console.error('Error fetching projects:', err);
+          setError('Failed to load projects. Please try again.');
+        })
+        .finally(() => {
+          setLoading(false);
+        });
+    } else if (!user && !authLoading) {
+      setLoading(false);
+    }
+  }, [user, authLoading]);
+
+  if (authLoading || loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin" />
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p>Please log in to view your projects.</p>
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 md:p-8">
@@ -21,6 +65,12 @@ export default async function ProjectsPage() {
           <Link href="/dashboard">Create New Project</Link>
         </Button>
       </div>
+
+      {error && (
+        <div className="mb-6 rounded-md border border-destructive p-4">
+          <p className="text-destructive">{error}</p>
+        </div>
+      )}
 
       {projects.length > 0 ? (
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -56,5 +106,5 @@ export default async function ProjectsPage() {
         </div>
       )}
     </div>
-  )
+  );
 }

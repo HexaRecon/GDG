@@ -26,5 +26,5 @@ export interface Project {
   monitoringConfig: string
   documentation: string
   apiExplorerCode: string
-  createdAt: string | FieldValue;
+  createdAt: string;
 }

@@ -19,7 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { useAuth } from '@/firebase'
+import { useAuth } from '@/firebase/auth/use-user'
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import {
   DropdownMenu,
@@ -35,19 +35,19 @@ import { useEffect, useState } from 'react'
 
 export function AppSidebar() {
   const pathname = usePathname()
-  const { user, logout } = useAuth()
+  const { user, logout, loading } = useAuth()
   const router = useRouter()
   const [projects, setProjects] = useState<Project[]>([])
 
   useEffect(() => {
     async function fetchProjects() {
-      if (user?.uid) {
+      if (user?.uid && !loading) {
         const projs = await getProjects(user.uid)
         setProjects(projs)
       }
     }
     fetchProjects()
-  }, [user?.uid])
+  }, [user?.uid, loading])
   
   const handleLogout = async () => {
     await logout()
