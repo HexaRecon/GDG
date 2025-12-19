@@ -15,11 +15,17 @@ try {
 
 
 export async function getProjects(userId?: string): Promise<Project[]> {
-    if (!db || !userId) return [];
+    if (!db || !userId) {
+      return [];
+    }
     
     try {
-      const projectsCol = collection(db, 'projects');
-      const q = query(projectsCol, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+      const projectsCollection = collection(db, 'projects');
+      const q = query(
+        projectsCollection, 
+        where('userId', '==', userId), 
+        orderBy('createdAt', 'desc')
+      );
       
       const projectSnapshot = await getDocs(q);
       const projectList = projectSnapshot.docs.map(doc => {
