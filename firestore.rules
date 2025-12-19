@@ -14,7 +14,7 @@ service cloud.firestore {
       
       // A user can list projects if they are querying by their own userId.
       // This rule specifically allows the query in `src/lib/projects.ts`.
-      allow list: if request.auth != null && request.query.filters.userId == request.auth.uid;
+      allow list: if request.auth != null && request.query.where.userId == request.auth.uid;
       
       // A user can create a project if the new project's userId is their own uid.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
