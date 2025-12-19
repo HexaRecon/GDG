@@ -4,6 +4,8 @@ import {
   Bell,
   Home,
   LogOut,
+  Network,
+  History,
   Package,
   Settings,
 } from 'lucide-react'
@@ -17,7 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { useAuth } from '@/hooks/use-auth'
+import { useUser } from '@/firebase'
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import {
   DropdownMenu,
@@ -33,17 +35,19 @@ import { useEffect, useState } from 'react'
 
 export function AppSidebar() {
   const pathname = usePathname()
-  const { user, logout } = useAuth()
+  const { user, logout } = useUser()
   const router = useRouter()
   const [projects, setProjects] = useState<Project[]>([])
 
   useEffect(() => {
     async function fetchProjects() {
-      const projs = await getProjects()
-      setProjects(projs)
+      if (user?.uid) {
+        const projs = await getProjects(user.uid)
+        setProjects(projs)
+      }
     }
     fetchProjects()
-  }, [])
+  }, [user?.uid])
   
   const handleLogout = async () => {
     await logout()
@@ -53,6 +57,16 @@ export function AppSidebar() {
   const navItems = [
     { href: '/dashboard', icon: Home, label: 'Home' },
     { href: '/dashboard/projects', icon: Package, label: 'Projects' },
+    {
+      href: '/dashboard/project-versioning',
+      icon: History,
+      label: 'Project History',
+    },
+    {
+      href: '/dashboard/api-explorer',
+      icon: Network,
+      label: 'API Explorer',
+    },
     { href: '/dashboard/notifications', icon: Bell, label: 'Notifications' },
     { href: '/dashboard/settings', icon: Settings, label: 'Settings' },
   ]
@@ -123,7 +137,7 @@ export function AppSidebar() {
               <Avatar className="h-8 w-8">
                 <AvatarImage src={user?.photoURL ?? ''} alt={user?.displayName ?? 'User'} />
                 <AvatarFallback>
-                  {user?.displayName?.charAt(0) ?? 'U'}
+                  {user?.displayName?.charAt(0)?.toUpperCase() ?? 'U'}
                 </AvatarFallback>
               </Avatar>
               <div className="hidden text-left md:inline">

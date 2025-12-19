@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Inter, Source_Code_Pro } from 'next/font/google'
 import './globals.css'
 import { Toaster } from '@/components/ui/toaster'
-import { AuthProvider } from '@/hooks/use-auth'
+import { FirebaseClientProvider } from '@/firebase/client-provider'
 
 const inter = Inter({
   subsets: ['latin'],
@@ -30,10 +30,10 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${sourceCodePro.variable} font-body antialiased`}
       >
-        <AuthProvider>
+        <FirebaseClientProvider>
           {children}
           <Toaster />
-        </AuthProvider>
+        </FirebaseClientProvider>
       </body>
     </html>
   )

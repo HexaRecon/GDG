@@ -1,12 +1,12 @@
 'use client'
 
-import { useAuth } from '@/hooks/use-auth'
+import { useUser } from '@/firebase'
 import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 import { Loader2 } from 'lucide-react'
 
 export function AuthProviderComponent({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, loading } = useUser()
   const router = useRouter()
 
   useEffect(() => {

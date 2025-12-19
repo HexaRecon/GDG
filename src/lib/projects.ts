@@ -1,68 +1,77 @@
 import type { Project } from './types'
+import { getFirestore, collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where, orderBy, Timestamp, FieldValue } from 'firebase/firestore'
+import { initializeFirebase } from '@/firebase'
 
-const MOCK_PROJECTS: Project[] = [
-  {
-    id: 'proj_1',
-    userId: '12345',
-    prompt: 'A real-time chat application with sentiment analysis',
-    blueprint: JSON.stringify({
-      serviceName: 'RealTimeChat',
-      backend: { framework: 'FastAPI', database: 'Firestore' },
-      frontend: { framework: 'Next.js' },
-    }),
-    backendCode: `from fastapi import FastAPI\n\napp = FastAPI()\n\n@app.get("/")\ndef read_root():\n    return {"Hello": "World"}`,
-    frontendCode: `export default function Home() {\n  return <h1>Chat App</h1>\n}`,
-    devopsConfig: 'Dockerfile and Kubernetes YAMLs',
-    monitoringConfig: 'Grafana dashboard JSON',
-    documentation:
-      '# Real-time Chat App\nThis service provides real-time chat functionality...',
-    apiExplorerCode: `<!DOCTYPE html>
-<html>
-<head>
-  <title>API Explorer</title>
-  <link rel="stylesheet" type="text/css" href="https://unpkg.com/swagger-ui-dist@3/swagger-ui.css">
-</head>
-<body>
-  <div id="swagger-ui"></div>
-  <script src="https://unpkg.com/swagger-ui-dist@3/swagger-ui-bundle.js"></script>
-  <script>
-    const spec = {
-      "openapi": "3.0.0",
-      "info": { "title": "Chat API", "version": "1.0.0" },
-      "paths": { "/": { "get": { "summary": "Read Root", "responses": { "200": { "description": "Successful Response" } } } } }
-    };
-    SwaggerUIBundle({ spec: spec, dom_id: '#swagger-ui' });
-  </script>
-</body>
-</html>`,
-    createdAt: new Date().toISOString(),
-  },
-]
+// This file can be imported on both server and client.
+// We guard against Firestore initialization errors during build.
+let db: any;
+try {
+  db = getFirestore(initializeFirebase().firebaseApp);
+} catch (e) {
+  console.error("Firestore could not be initialized. This may be expected during server-side rendering build time.");
+}
 
-// In-memory store for new projects
-const newProjects: Project[] = []
 
-export async function getProjects(): Promise<Project[]> {
-  await new Promise((resolve) => setTimeout(resolve, 200))
-  return [...MOCK_PROJECTS, ...newProjects].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  )
+export async function getProjects(userId?: string): Promise<Project[]> {
+    if (!db || !userId) return [];
+    
+    try {
+      const projectsCol = collection(db, 'projects');
+      const q = query(projectsCol, where('userId', '==', userId), orderBy('createdAt', 'desc'));
+      
+      const projectSnapshot = await getDocs(q);
+      const projectList = projectSnapshot.docs.map(doc => {
+          const data = doc.data();
+          return { 
+              id: doc.id, 
+              ...data,
+              // Convert Firestore Timestamp to string
+              createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
+          } as Project
+      });
+      return projectList;
+    } catch(error) {
+        console.error("Error fetching projects for user:", userId, error);
+        return [];
+    }
 }
 
 export async function getProjectById(id: string): Promise<Project | undefined> {
-  await new Promise((resolve) => setTimeout(resolve, 200))
-  return [...MOCK_PROJECTS, ...newProjects].find((p) => p.id === id)
+    if (!db) return undefined;
+    try {
+        const projectDoc = await getDoc(doc(db, 'projects', id));
+        if (projectDoc.exists()) {
+            const data = projectDoc.data();
+            return { 
+                id: projectDoc.id, 
+                ...data,
+                createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate().toISOString() : data.createdAt
+            } as Project;
+        }
+        return undefined;
+    } catch(error) {
+        console.error("Error fetching project by id:", id, error);
+        return undefined;
+    }
 }
 
 export async function saveProject(
   projectData: Omit<Project, 'id' | 'createdAt'>
 ): Promise<Project> {
-  await new Promise((resolve) => setTimeout(resolve, 200))
-  const newProject: Project = {
+  if (!db) throw new Error("Firestore not initialized");
+
+  const projectsCol = collection(db, 'projects');
+  
+  const dataWithTimestamp: Omit<Project, 'id'> & { createdAt: FieldValue } = {
     ...projectData,
-    id: `proj_${Date.now()}`,
-    createdAt: new Date().toISOString(),
-  }
-  newProjects.unshift(newProject)
-  return newProject
+    createdAt: serverTimestamp(),
+  };
+
+  const docRef = await addDoc(projectsCol, dataWithTimestamp);
+
+  return {
+    id: docRef.id,
+    ...projectData,
+    createdAt: new Date().toISOString(), // Return ISO string for immediate use
+  };
 }

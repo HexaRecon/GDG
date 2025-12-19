@@ -1,6 +1,6 @@
 'use client'
 
-import { useAuth } from '@/hooks/use-auth'
+import { useAuth } from '@/firebase'
 import { useRouter } from 'next/navigation'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -16,11 +16,20 @@ import {
 } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Loader2 } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { useToast } from '@/hooks/use-toast'
 
-const formSchema = z.object({
+const loginSchema = z.object({
+  email: z.string().email({ message: 'Please enter a valid email.' }),
+  password: z
+    .string()
+    .min(1, { message: 'Password is required.' }),
+})
+
+const signupSchema = z.object({
+  displayName: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email.' }),
   password: z
     .string()
@@ -28,23 +37,67 @@ const formSchema = z.object({
 })
 
 export function AuthForm() {
-  const { login, loginWithGoogle, loading, user } = useAuth()
+  const { user, loading, signUp, login, loginWithGoogle } = useAuth()
   const router = useRouter()
+  const { toast } = useToast()
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const form = useForm<z.infer<typeof formSchema>>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      email: '',
-      password: '',
-    },
+  const loginForm = useForm<z.infer<typeof loginSchema>>({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
   })
 
-  async function onSubmit(values: z.infer<typeof formSchema>) {
-    await login(values.email, values.password)
+  const signupForm = useForm<z.infer<typeof signupSchema>>({
+    resolver: zodResolver(signupSchema),
+    defaultValues: { displayName: '', email: '', password: '' },
+  })
+
+  async function onLogin(values: z.infer<typeof loginSchema>) {
+    setIsSubmitting(true)
+    try {
+      await login(values.email, values.password)
+      router.push('/dashboard')
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Login Failed',
+        description: error.message || 'An unexpected error occurred.',
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function onSignup(values: z.infer<typeof signupSchema>) {
+    setIsSubmitting(true)
+    try {
+      await signUp(values.email, values.password, values.displayName)
+      router.push('/dashboard')
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Sign Up Failed',
+        description: error.message || 'An unexpected error occurred.',
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
   
   async function handleGoogleSignIn() {
-    await loginWithGoogle()
+    setIsSubmitting(true)
+    try {
+      await loginWithGoogle()
+      router.push('/dashboard')
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Google Sign-In Failed',
+        description: error.message || 'An unexpected error occurred.',
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   useEffect(() => {
@@ -52,9 +105,11 @@ export function AuthForm() {
       router.push('/dashboard')
     }
   }, [user, router])
+  
+  const anyLoading = loading || isSubmitting
 
   if (loading && user === null) {
-     return <div className="flex justify-center items-center"><Loader2 className="animate-spin" /></div>
+     return <div className="flex justify-center items-center h-64"><Loader2 className="animate-spin" /></div>
   }
 
   if (user) return null
@@ -69,15 +124,16 @@ export function AuthForm() {
         <Card>
           <CardHeader>
             <CardTitle>Welcome Back</CardTitle>
+            <CardDescription>Enter your credentials to access your account.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Form {...form}>
+            <Form {...loginForm}>
               <form
-                onSubmit={form.handleSubmit(onSubmit)}
+                onSubmit={loginForm.handleSubmit(onLogin)}
                 className="space-y-4"
               >
                 <FormField
-                  control={form.control}
+                  control={loginForm.control}
                   name="email"
                   render={({ field }) => (
                     <FormItem>
@@ -86,7 +142,7 @@ export function AuthForm() {
                         <Input
                           placeholder="you@example.com"
                           {...field}
-                          disabled={loading}
+                          disabled={anyLoading}
                         />
                       </FormControl>
                       <FormMessage />
@@ -94,7 +150,7 @@ export function AuthForm() {
                   )}
                 />
                 <FormField
-                  control={form.control}
+                  control={loginForm.control}
                   name="password"
                   render={({ field }) => (
                     <FormItem>
@@ -104,15 +160,15 @@ export function AuthForm() {
                           type="password"
                           placeholder="••••••••"
                           {...field}
-                          disabled={loading}
+                          disabled={anyLoading}
                         />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
-                <Button type="submit" className="w-full" disabled={loading}>
-                  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                <Button type="submit" className="w-full" disabled={anyLoading}>
+                  {anyLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                   Log In
                 </Button>
               </form>
@@ -122,7 +178,7 @@ export function AuthForm() {
                 <span className="w-full border-t" />
               </div>
               <div className="relative flex justify-center text-xs uppercase">
-                <span className="bg-background px-2 text-muted-foreground">
+                <span className="bg-card px-2 text-muted-foreground">
                   Or continue with
                 </span>
               </div>
@@ -131,9 +187,9 @@ export function AuthForm() {
               variant="outline"
               className="w-full"
               onClick={handleGoogleSignIn}
-              disabled={loading}
+              disabled={anyLoading}
             >
-              {loading ? (
+              {anyLoading ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
                 <svg
@@ -161,12 +217,72 @@ export function AuthForm() {
         <Card>
           <CardHeader>
             <CardTitle>Create an Account</CardTitle>
+            <CardDescription>Get started in seconds.</CardDescription>
           </CardHeader>
           <CardContent>
-            {/* Signup form would be identical for this mock */}
-            <p className="text-center text-sm text-muted-foreground">
-              Sign up functionality is mocked. Please use the Log In tab.
-            </p>
+             <Form {...signupForm}>
+              <form
+                onSubmit={signupForm.handleSubmit(onSignup)}
+                className="space-y-4"
+              >
+                <FormField
+                  control={signupForm.control}
+                  name="displayName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Full Name</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Alex Turing"
+                          {...field}
+                          disabled={anyLoading}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={signupForm.control}
+                  name="email"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="you@example.com"
+                          {...field}
+                          disabled={anyLoading}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={signupForm.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Password</FormLabel>
+                      <FormControl>
+                        <Input
+                          type="password"
+                          placeholder="••••••••"
+                          {...field}
+                          disabled={anyLoading}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <Button type="submit" className="w-full" disabled={anyLoading}>
+                  {anyLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  Create Account
+                </Button>
+              </form>
+            </Form>
           </CardContent>
         </Card>
       </TabsContent>

@@ -11,19 +11,27 @@ interface FormState {
   projectId?: string | null
 }
 
-const promptSchema = z.string().min(10, 'Prompt must be at least 10 characters')
+const promptSchema = z.object({
+  prompt: z.string().min(10, 'Prompt must be at least 10 characters'),
+  userId: z.string().min(1, 'User ID is required'),
+})
 
 export async function createProjectFromPrompt(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  const prompt = formData.get('prompt') as string
+  const rawData = {
+    prompt: formData.get('prompt') as string,
+    userId: formData.get('userId') as string,
+  }
 
-  const validatedPrompt = promptSchema.safeParse(prompt)
+  const validatedPrompt = promptSchema.safeParse(rawData)
   if (!validatedPrompt.success) {
     return { message: validatedPrompt.error.errors[0].message }
   }
-  
+
+  const { prompt, userId } = validatedPrompt.data
+
   try {
     // 1. Prompt to Blueprint
     const blueprintResult = await promptToBlueprint({ prompt })
@@ -33,7 +41,6 @@ export async function createProjectFromPrompt(
     const codeGenResult = await multiAgentCodeGeneration({ blueprint })
 
     // 3. Generate API Explorer
-    // Mock OpenAPI spec based on blueprint
     const mockApiDefinition = JSON.stringify({
       openapi: '3.0.0',
       info: {
@@ -56,7 +63,7 @@ export async function createProjectFromPrompt(
 
     // 4. Save the project
     const newProject = await saveProject({
-      userId: '12345', // Mocked user ID
+      userId: userId,
       prompt,
       blueprint,
       ...codeGenResult,
