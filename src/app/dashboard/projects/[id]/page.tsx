@@ -7,7 +7,7 @@ import {
   TabsTrigger,
 } from '@/components/ui/tabs'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Api, Code, FileText, Monitor, Palmtree } from 'lucide-react'
+import { Network, Code, FileText, Monitor, Palmtree } from 'lucide-react'
 import Image from 'next/image'
 import { PlaceHolderImages } from '@/lib/placeholder-images'
 import { CodeViewer } from '@/components/project/code-viewer'
@@ -37,7 +37,7 @@ export default async function ProjectPage({
 
       <Tabs defaultValue="api" className="w-full">
         <TabsList className="grid w-full grid-cols-2 md:grid-cols-5">
-          <TabsTrigger value="api"><Api className="mr-2 h-4 w-4"/>API</TabsTrigger>
+          <TabsTrigger value="api"><Network className="mr-2 h-4 w-4"/>API</TabsTrigger>
           <TabsTrigger value="ui"><Palmtree className="mr-2 h-4 w-4"/>UI</TabsTrigger>
           <TabsTrigger value="files"><Code className="mr-2 h-4 w-4"/>Files</TabsTrigger>
           <TabsTrigger value="monitoring"><Monitor className="mr-2 h-4 w-4"/>Monitoring</TabsTrigger>
