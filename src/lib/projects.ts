@@ -1,5 +1,7 @@
 
-import type { Project } from './types';
+"use client";
+
+import type { Project } from "./types";
 import {
   getFirestore,
   collection,
@@ -13,40 +15,42 @@ import {
   orderBy,
   Timestamp,
   FieldValue,
-} from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/firebase/errors';
+} from "firebase/firestore";
+import { initializeFirebase } from "@/firebase";
+import { errorEmitter } from "@/firebase/error-emitter";
+import { FirestorePermissionError } from "@/firebase/errors";
 
-// Firestore initialization
-let db: ReturnType<typeof getFirestore> | undefined;
-try {
-  db = getFirestore(initializeFirebase().firebaseApp);
-} catch (e) {
-  console.error(
-    'Firestore could not be initialized. This may be expected during server-side rendering build time.'
-  );
+/**
+ * Always initialize Firestore at call-time (client-only).
+ * This avoids SSR + auth token issues in Next.js.
+ */
+function getDb() {
+  const { firebaseApp } = initializeFirebase();
+  return getFirestore(firebaseApp);
 }
 
 /**
- * Fetch all projects for a specific user, ordered by creation date descending.
+ * Fetch all projects for a specific user.
  */
 export async function getProjects(userId?: string): Promise<Project[]> {
-  if (!db || !userId) return [];
+  if (!userId) return [];
 
   try {
-    const projectsCollection = collection(db, 'projects');
+    const db = getDb();
+    const projectsCollection = collection(db, "projects");
+
     const q = query(
       projectsCollection,
-      where('userId', '==', userId),
-      orderBy('createdAt', 'desc')
+      where("userId", "==", userId),
+      orderBy("createdAt", "desc")
     );
 
-    const projectSnapshot = await getDocs(q);
-    return projectSnapshot.docs.map((doc) => {
-      const data = doc.data();
+    const snapshot = await getDocs(q);
+
+    return snapshot.docs.map((docSnap) => {
+      const data = docSnap.data();
       return {
-        id: doc.id,
+        id: docSnap.id,
         ...data,
         createdAt:
           data.createdAt instanceof Timestamp
@@ -56,80 +60,82 @@ export async function getProjects(userId?: string): Promise<Project[]> {
     });
   } catch (error) {
     const permissionError = new FirestorePermissionError({
-      path: 'projects',
-      operation: 'list',
+      path: "projects",
+      operation: "list",
     });
-    errorEmitter.emit('permission-error', permissionError);
-    console.error('Error fetching projects:', error);
+    errorEmitter.emit("permission-error", permissionError);
+    console.error("Error fetching projects:", error);
     return [];
   }
 }
 
 /**
- * Fetch a single project by its document ID.
+ * Fetch a single project by ID.
  */
 export async function getProjectById(
   id: string,
   userId?: string
 ): Promise<Project | undefined> {
-  if (!db || !userId) return undefined;
+  if (!id || !userId) return undefined;
 
   try {
-    const projectDocRef = doc(db, 'projects', id);
-    const projectDoc = await getDoc(projectDocRef);
+    const db = getDb();
+    const ref = doc(db, "projects", id);
+    const snap = await getDoc(ref);
 
-    if (projectDoc.exists()) {
-      const data = projectDoc.data();
-      if (data.userId !== userId) {
-        // User is not authorized to read this project
-        throw new FirestorePermissionError({
-          path: `projects/${id}`,
-          operation: 'get',
-        });
-      }
+    if (!snap.exists()) return undefined;
 
-      return {
-        id: projectDoc.id,
-        ...data,
-        createdAt:
-          data.createdAt instanceof Timestamp
-            ? data.createdAt.toDate().toISOString()
-            : data.createdAt,
-      } as Project;
-    }
-    return undefined;
-  } catch (error) {
-    if (!(error instanceof FirestorePermissionError)) {
-      const permissionError = new FirestorePermissionError({
+    const data = snap.data();
+    if (data.userId !== userId) {
+      throw new FirestorePermissionError({
         path: `projects/${id}`,
-        operation: 'get',
+        operation: "get",
       });
-      errorEmitter.emit('permission-error', permissionError);
     }
-    console.error('Error fetching project by ID:', error);
+
+    return {
+      id: snap.id,
+      ...data,
+      createdAt:
+        data.createdAt instanceof Timestamp
+          ? data.createdAt.toDate().toISOString()
+          : data.createdAt,
+    } as Project;
+  } catch (error) {
+    const permissionError = new FirestorePermissionError({
+      path: `projects/${id}`,
+      operation: "get",
+    });
+    errorEmitter.emit("permission-error", permissionError);
+    console.error("Error fetching project:", error);
     return undefined;
   }
 }
 
 /**
- * Save a new project for the current user.
+ * Save a new project.
  */
 export async function saveProject(
   userId: string,
-  projectData: Omit<Project, 'id' | 'createdAt' | 'userId'>
+  projectData: Omit<Project, "id" | "createdAt" | "userId">
 ): Promise<Project> {
-  if (!db) throw new Error('Firestore not initialized');
-
-  const projectsCol = collection(db, 'projects');
-
-  const dataWithTimestamp: Omit<Project, 'id'> & { createdAt: FieldValue; userId: string } = {
-    ...projectData,
-    createdAt: serverTimestamp(),
-    userId,
-  };
+  if (!userId) throw new Error("User not authenticated");
 
   try {
-    const docRef = await addDoc(projectsCol, dataWithTimestamp);
+    const db = getDb();
+    const projectsCol = collection(db, "projects");
+
+    const payload: Omit<Project, "id"> & {
+      createdAt: FieldValue;
+      userId: string;
+    } = {
+      ...projectData,
+      userId,
+      createdAt: serverTimestamp(),
+    };
+
+    const docRef = await addDoc(projectsCol, payload);
+
     return {
       id: docRef.id,
       ...projectData,
@@ -138,12 +144,11 @@ export async function saveProject(
     } as Project;
   } catch (error) {
     const permissionError = new FirestorePermissionError({
-      path: 'projects',
-      operation: 'create',
-      requestResourceData: dataWithTimestamp,
+      path: "projects",
+      operation: "create",
     });
-    errorEmitter.emit('permission-error', permissionError);
-    console.error('Error saving project:', error);
+    errorEmitter.emit("permission-error", permissionError);
+    console.error("Error saving project:", error);
     throw error;
   }
 }
