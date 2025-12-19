@@ -13,7 +13,6 @@ interface FormState {
 
 const promptSchema = z.object({
   prompt: z.string().min(10, 'Prompt must be at least 10 characters'),
-  userId: z.string().min(1, 'User ID is required'),
 })
 
 export async function createProjectFromPrompt(
@@ -22,7 +21,6 @@ export async function createProjectFromPrompt(
 ): Promise<FormState> {
   const rawData = {
     prompt: formData.get('prompt') as string,
-    userId: formData.get('userId') as string,
   }
 
   const validatedPrompt = promptSchema.safeParse(rawData)
@@ -30,7 +28,7 @@ export async function createProjectFromPrompt(
     return { message: validatedPrompt.error.errors[0].message }
   }
 
-  const { prompt, userId } = validatedPrompt.data
+  const { prompt } = validatedPrompt.data
 
   try {
     // 1. Prompt to Blueprint
@@ -63,7 +61,6 @@ export async function createProjectFromPrompt(
 
     // 4. Save the project
     const newProject = await saveProject({
-      userId: userId,
       prompt,
       blueprint,
       ...codeGenResult,

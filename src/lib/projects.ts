@@ -14,34 +14,33 @@ import {
   where,
   orderBy,
   Timestamp,
-  FieldValue,
 } from "firebase/firestore";
+import { getAuth } from "firebase/auth";
 import { initializeFirebase } from "@/firebase";
 import { errorEmitter } from "@/firebase/error-emitter";
 import { FirestorePermissionError } from "@/firebase/errors";
 
-/**
- * Always initialize Firestore at call-time (client-only).
- * This avoids SSR + auth token issues in Next.js.
- */
-function getDb() {
+function getFirebase() {
   const { firebaseApp } = initializeFirebase();
-  return getFirestore(firebaseApp);
+  return {
+    db: getFirestore(firebaseApp),
+    auth: getAuth(firebaseApp),
+  };
 }
 
 /**
- * Fetch all projects for a specific user.
+ * Fetch all projects for the logged-in user
  */
-export async function getProjects(userId?: string): Promise<Project[]> {
-  if (!userId) return [];
-
+export async function getProjects(): Promise<Project[]> {
   try {
-    const db = getDb();
-    const projectsCollection = collection(db, "projects");
+    const { db, auth } = getFirebase();
+    const user = auth.currentUser;
+
+    if (!user) throw new Error("User not authenticated");
 
     const q = query(
-      projectsCollection,
-      where("userId", "==", userId),
+      collection(db, "projects"),
+      where("userId", "==", user.uid),
       orderBy("createdAt", "desc")
     );
 
@@ -70,23 +69,22 @@ export async function getProjects(userId?: string): Promise<Project[]> {
 }
 
 /**
- * Fetch a single project by ID.
+ * Fetch a single project
  */
-export async function getProjectById(
-  id: string,
-  userId?: string
-): Promise<Project | undefined> {
-  if (!id || !userId) return undefined;
-
+export async function getProjectById(id: string): Promise<Project | undefined> {
   try {
-    const db = getDb();
+    const { db, auth } = getFirebase();
+    const user = auth.currentUser;
+
+    if (!user) throw new Error("User not authenticated");
+
     const ref = doc(db, "projects", id);
     const snap = await getDoc(ref);
 
     if (!snap.exists()) return undefined;
 
     const data = snap.data();
-    if (data.userId !== userId) {
+    if (data.userId !== user.uid) {
       throw new FirestorePermissionError({
         path: `projects/${id}`,
         operation: "get",
@@ -102,44 +100,35 @@ export async function getProjectById(
           : data.createdAt,
     } as Project;
   } catch (error) {
-    const permissionError = new FirestorePermissionError({
-      path: `projects/${id}`,
-      operation: "get",
-    });
-    errorEmitter.emit("permission-error", permissionError);
     console.error("Error fetching project:", error);
     return undefined;
   }
 }
 
 /**
- * Save a new project.
+ * Save a project
  */
 export async function saveProject(
-  userId: string,
   projectData: Omit<Project, "id" | "createdAt" | "userId">
 ): Promise<Project> {
-  if (!userId) throw new Error("User not authenticated");
-
   try {
-    const db = getDb();
-    const projectsCol = collection(db, "projects");
+    const { db, auth } = getFirebase();
+    const user = auth.currentUser;
 
-    const payload: Omit<Project, "id"> & {
-      createdAt: FieldValue;
-      userId: string;
-    } = {
+    if (!user) throw new Error("User not authenticated");
+
+    const payload = {
       ...projectData,
-      userId,
+      userId: user.uid,
       createdAt: serverTimestamp(),
     };
 
-    const docRef = await addDoc(projectsCol, payload);
+    const docRef = await addDoc(collection(db, "projects"), payload);
 
     return {
       id: docRef.id,
       ...projectData,
-      userId,
+      userId: user.uid,
       createdAt: new Date().toISOString(),
     } as Project;
   } catch (error) {

@@ -42,7 +42,7 @@ export function AppSidebar() {
   useEffect(() => {
     async function fetchProjects() {
       if (user?.uid && !loading) {
-        const projs = await getProjects(user.uid)
+        const projs = await getProjects()
         setProjects(projs)
       }
     }

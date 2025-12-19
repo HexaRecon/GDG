@@ -24,7 +24,7 @@ export default function ProjectsPage() {
 
   useEffect(() => {
     if (user && !authLoading) {
-      getProjects(user.uid)
+      getProjects()
         .then((fetchedProjects) => {
           setProjects(fetchedProjects);
           setError(null);
