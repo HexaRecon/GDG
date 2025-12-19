@@ -1,6 +1,8 @@
 import type { Project } from './types'
 import { getFirestore, collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where, orderBy, Timestamp, FieldValue } from 'firebase/firestore'
 import { initializeFirebase } from '@/firebase'
+import { errorEmitter } from '@/firebase/error-emitter'
+import { FirestorePermissionError } from '@/firebase/errors'
 
 // This file can be imported on both server and client.
 // We guard against Firestore initialization errors during build.
@@ -31,7 +33,11 @@ export async function getProjects(userId?: string): Promise<Project[]> {
       });
       return projectList;
     } catch(error) {
-        console.error("Error fetching projects for user:", userId, error);
+        const permissionError = new FirestorePermissionError({
+          path: `projects`,
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
         return [];
     }
 }
@@ -39,7 +45,8 @@ export async function getProjects(userId?: string): Promise<Project[]> {
 export async function getProjectById(id: string): Promise<Project | undefined> {
     if (!db) return undefined;
     try {
-        const projectDoc = await getDoc(doc(db, 'projects', id));
+        const projectDocRef = doc(db, 'projects', id);
+        const projectDoc = await getDoc(projectDocRef);
         if (projectDoc.exists()) {
             const data = projectDoc.data();
             return { 
@@ -50,7 +57,11 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
         }
         return undefined;
     } catch(error) {
-        console.error("Error fetching project by id:", id, error);
+        const permissionError = new FirestorePermissionError({
+            path: `projects/${id}`,
+            operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
         return undefined;
     }
 }
@@ -66,8 +77,18 @@ export async function saveProject(
     ...projectData,
     createdAt: serverTimestamp(),
   };
+  
+  const docRef = await addDoc(projectsCol, dataWithTimestamp).catch((serverError) => {
+      const permissionError = new FirestorePermissionError({
+          path: `projects`,
+          operation: 'create',
+          requestResourceData: dataWithTimestamp
+      });
+      errorEmitter.emit('permission-error', permissionError);
+      // Re-throw the error to be caught by the calling function
+      throw serverError;
+  });
 
-  const docRef = await addDoc(projectsCol, dataWithTimestamp);
 
   return {
     id: docRef.id,
