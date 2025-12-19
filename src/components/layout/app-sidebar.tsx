@@ -19,7 +19,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { useUser } from '@/firebase'
+import { useAuth } from '@/firebase'
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar'
 import {
   DropdownMenu,
@@ -35,7 +35,7 @@ import { useEffect, useState } from 'react'
 
 export function AppSidebar() {
   const pathname = usePathname()
-  const { user, logout } = useUser()
+  const { user, logout } = useAuth()
   const router = useRouter()
   const [projects, setProjects] = useState<Project[]>([])
 

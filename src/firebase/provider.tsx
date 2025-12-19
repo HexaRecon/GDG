@@ -7,6 +7,7 @@ import {
 import type { FirebaseApp } from 'firebase/app';
 import type { Auth } from 'firebase/auth';
 import type { Firestore } from 'firebase/firestore';
+import { AuthContext } from './auth/use-user';
 
 interface FirebaseContextType {
   firebaseApp: FirebaseApp;
@@ -49,7 +50,11 @@ export function useFirebaseApp() {
 }
 
 export function useAuth() {
-  return useFirebase().auth;
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
 }
 
 export function useFirestore() {
