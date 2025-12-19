@@ -1,3 +1,22 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-animation",
+      "description": "Abstract visualization of code and data flows",
+      "imageUrl": "https://images.unsplash.com/photo-1496096265110-f83ad7f96608?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxkYXRhJTIwYWJzdHJhY3R8ZW58MHx8fHwxNzY2MTUwNDM2fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "data abstract"
+    },
+    {
+      "id": "monitoring-dashboard",
+      "description": "Placeholder for a Grafana monitoring dashboard",
+      "imageUrl": "https://images.unsplash.com/photo-1759536430218-7053ccf40fe9?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8ZGFzaGJvYXJkJTIwY2hhcnR8ZW58MHx8fHwxNzY2MTE5ODk0fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "dashboard chart"
+    },
+    {
+      "id": "ui-preview",
+      "description": "Placeholder for a generated UI preview",
+      "imageUrl": "https://images.unsplash.com/photo-1748609160056-7b95f30041f0?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHx3ZWJzaXRlJTIwZGFzaGJvYXJkfGVufDB8fHx8MTc2NjE1Mzc4Nnww&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "website dashboard"
+    }
+  ]
 }
