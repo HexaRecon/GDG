@@ -7,7 +7,7 @@ service cloud.firestore {
     }
 
     match /projects/{projectId} {
-      // A user can read a project if they are the owner
+      // A user can read a project if they are the owner. This also covers list queries.
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
       
       // A user can list their own projects
