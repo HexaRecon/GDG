@@ -42,8 +42,9 @@ export async function getProjects(): Promise<Project[]> {
     const projectsCollection = collection(db, "projects");
     const q = query(
       projectsCollection,
-      where("userId", "==", user.uid),
-      orderBy("createdAt", "desc")
+      where("userId", "==", user.uid)
+      // Removing orderBy to avoid needing a composite index.
+      // orderBy("createdAt", "desc")
     );
 
     const snapshot = await getDocs(q);
@@ -60,6 +61,9 @@ export async function getProjects(): Promise<Project[]> {
       } as Project;
     });
     
+    // Sort on the client-side instead of in the query
+    projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
     return projects;
 
   } catch (error) {
