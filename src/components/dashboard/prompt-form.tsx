@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useEffect, useState, useTransition } from 'react'
+import { useActionState, useEffect } from 'react'
 import { useFormStatus } from 'react-dom'
 import { generateCodeFromPrompt } from '@/app/dashboard/actions'
 import { Textarea } from '@/components/ui/textarea'
@@ -10,14 +10,13 @@ import { useRouter } from 'next/navigation'
 import { useToast } from '@/hooks/use-toast'
 import { useAuth } from '@/firebase'
 import {
-  getFirestore,
   addDoc,
   collection,
+  doc,
   serverTimestamp,
   updateDoc,
-  doc,
 } from 'firebase/firestore'
-import { initializeFirebase } from '@/firebase'
+import { useFirestore } from '@/firebase'
 
 function SubmitButton() {
   const { pending } = useFormStatus()
@@ -35,19 +34,19 @@ function SubmitButton() {
 
 export function PromptForm() {
   const { user } = useAuth()
+  const firestore = useFirestore()
   const router = useRouter()
   const { toast } = useToast()
-  const { firestore } = initializeFirebase()
 
-  const [state, formAction] = useActionState(generateCodeFromPrompt, {
+  const [state, formAction, isPending] = useActionState(generateCodeFromPrompt, {
     message: '',
   })
 
   useEffect(() => {
-    if (!state || !state.message) return
+    if (isPending || !state?.message) return
 
-    // This handles the state AFTER the server action has returned.
     const handleGenerationResult = async () => {
+      // 1. Handle generation failure
       if (state.error || !state.generationOutput) {
         toast({
           variant: 'destructive',
@@ -57,35 +56,43 @@ export function PromptForm() {
         return
       }
 
+      // 2. Ensure user is logged in
       if (!user) {
         toast({
           variant: 'destructive',
           title: 'Authentication Error',
-          description: 'You must be logged in to create a project.',
+          description: 'You must be logged in to save a project.',
         })
         return
       }
+      
+      toast({
+        title: 'Code Generated!',
+        description: 'Saving project to your account...',
+      })
 
       let projectId: string | null = null
       try {
-        toast({
-          title: 'Code Generated!',
-          description: 'Saving project to database...',
-        })
-        
-        // Step 1: Create initial project document (Client-side)
+        // 3. Create initial project document to get an ID
         const projectData = {
-          prompt: (document.querySelector('[name="prompt"]') as HTMLTextAreaElement)?.value || 'Untitled Project',
+          prompt:
+            (document.querySelector('[name="prompt"]') as HTMLTextAreaElement)
+              ?.value || 'Untitled Project',
           userId: user.uid,
           status: 'pending',
           createdAt: serverTimestamp(),
+          error: '',
         }
-        const docRef = await addDoc(collection(firestore, 'projects'), projectData)
+        const docRef = await addDoc(
+          collection(firestore, 'projects'),
+          projectData
+        )
         projectId = docRef.id
 
-        // Step 2: Update document with generated code (Client-side)
-        const { backendCode, frontendCode, documentation } = state.generationOutput
-
+        // 4. Update the document with the generated code
+        const { backendCode, frontendCode, documentation } =
+          state.generationOutput
+          
         const apiExplorerCode = `
         <!DOCTYPE html>
         <html>
@@ -118,13 +125,12 @@ export function PromptForm() {
           monitoringConfig: `# Monitoring config generation is not implemented in this version.`,
           status: 'generated',
         })
-        
+
         toast({
           title: 'Project Created!',
-          description: 'Redirecting to your new project.',
+          description: 'Redirecting to your new project...',
         })
         router.push(`/dashboard/projects/${projectId}`)
-        
       } catch (error: any) {
         console.error('Error saving project to Firestore:', error)
         toast({
@@ -132,22 +138,27 @@ export function PromptForm() {
           title: 'Database Error',
           description: `Failed to save project: ${error.message}`,
         })
-        // Optional: Update project status to 'failed' if it was created
+        // Optional: Mark the project as failed if it was created
         if (projectId) {
-            try {
-                await updateDoc(doc(firestore, "projects", projectId), {
-                    status: "failed",
-                    error: error.message || "Failed to save to Firestore after generation."
-                });
-            } catch (updateError) {
-                console.error("Failed to update project status to 'failed'", updateError);
-            }
+          try {
+            await updateDoc(doc(firestore, 'projects', projectId), {
+              status: 'failed',
+              error:
+                error.message ||
+                'Failed to save to Firestore after generation.',
+            })
+          } catch (updateError) {
+            console.error(
+              "Failed to update project status to 'failed'",
+              updateError
+            )
+          }
         }
       }
     }
 
     handleGenerationResult()
-  }, [state, user, firestore, router, toast])
+  }, [state, isPending, user, firestore, router, toast])
 
   return (
     <form action={formAction} className="space-y-4">
