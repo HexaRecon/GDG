@@ -11,7 +11,7 @@ import {
   TabsTrigger,
 } from '@/components/ui/tabs'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Network, Code, FileText, Monitor, Palmtree, AlertCircle, Loader2 } from 'lucide-react'
+import { Network, Code, FileText, Monitor, AlertCircle, Loader2 } from 'lucide-react'
 import { CodeViewer } from '@/components/project/code-viewer'
 import { DownloadButton } from '@/components/project/download-button'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -125,7 +125,7 @@ export default function ProjectPage() {
           <TabsTrigger value="files"><Code className="mr-2 h-4 w-4" />Files</TabsTrigger>
           <TabsTrigger value="api"><Network className="mr-2 h-4 w-4" />API</TabsTrigger>
           <TabsTrigger value="docs"><FileText className="mr-2 h-4 w-4" />Docs</TabsTrigger>
-          <TabsTrigger value="monitoring"><Monitor className="mr-2 h-4 w-4" />More</TabsTrigger>
+          <TabsTrigger value="more"><Monitor className="mr-2 h-4 w-4" />More</TabsTrigger>
         </TabsList>
 
         <TabsContent value="files">
@@ -165,7 +165,7 @@ export default function ProjectPage() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="monitoring">
+        <TabsContent value="more">
           <Card>
             <CardHeader>
               <CardTitle>Additional Configurations</CardTitle>

@@ -17,6 +17,8 @@ import {
   updateDoc,
 } from 'firebase/firestore'
 import { useFirestore } from '@/firebase'
+import { errorEmitter } from '@/firebase/error-emitter'
+import { FirestorePermissionError } from '@/firebase/errors'
 
 function SubmitButton() {
   const { pending } = useFormStatus()
@@ -46,7 +48,7 @@ export function PromptForm() {
     if (isPending || !state?.message) return
 
     const handleGenerationResult = async () => {
-      // 1. Handle generation failure
+      // 1. Handle generation failure from the server action
       if (state.error || !state.generationOutput) {
         toast({
           variant: 'destructive',
@@ -56,13 +58,14 @@ export function PromptForm() {
         return
       }
 
-      // 2. Ensure user is logged in
+      // 2. Ensure user is logged in before writing to Firestore
       if (!user) {
         toast({
           variant: 'destructive',
           title: 'Authentication Error',
           description: 'You must be logged in to save a project.',
         })
+        router.push('/login') // Redirect to login if not authenticated
         return
       }
       
@@ -83,46 +86,20 @@ export function PromptForm() {
           createdAt: serverTimestamp(),
           error: '',
         }
-        const docRef = await addDoc(
-          collection(firestore, 'projects'),
-          projectData
-        )
+        
+        const docRef = await addDoc(collection(firestore, 'projects'), projectData)
         projectId = docRef.id
 
-        // 4. Update the document with the generated code
-        const { backendCode, frontendCode, documentation } =
-          state.generationOutput
-          
-        const apiExplorerCode = `
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <title>API Explorer</title>
-            <style>
-                body { font-family: sans-serif; background-color: #1a1a1a; color: #f0f0f0; padding: 2rem; }
-                .endpoint { border: 1px solid #333; border-radius: 4px; padding: 1rem; margin-bottom: 1rem; background-color: #2a2a2a; }
-                .method { font-weight: bold; color: #61afef; }
-                .path { font-family: monospace; }
-                p { color: #aaa; }
-            </style>
-        </head>
-        <body>
-            <h1>API Explorer</h1>
-            <div class="endpoint">
-                <span class="method">GET</span>
-                <span class="path">/api/data</span>
-                <p>This is a sample endpoint generated for your project. To see the full implementation, check the generated <code>index.js</code> file.</p>
-            </div>
-        </body>
-        </html>`.trim()
+        // 4. Update the document with the generated code from the server action
+        const { backendCode, frontendCode, documentation, devopsConfig, monitoringConfig, apiExplorerCode } = state.generationOutput
 
         await updateDoc(doc(firestore, 'projects', projectId), {
           backendCode,
           frontendCode,
           documentation,
+          devopsConfig,
+          monitoringConfig,
           apiExplorerCode,
-          devopsConfig: `# DevOps config generation is not implemented in this version.`,
-          monitoringConfig: `# Monitoring config generation is not implemented in this version.`,
           status: 'generated',
         })
 
@@ -131,27 +108,37 @@ export function PromptForm() {
           description: 'Redirecting to your new project...',
         })
         router.push(`/dashboard/projects/${projectId}`)
+
       } catch (error: any) {
         console.error('Error saving project to Firestore:', error)
+        
+        // Emit a detailed permission error for the developer overlay
+        if (error.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+                path: projectId ? `projects/${projectId}` : 'projects',
+                operation: projectId ? 'update' : 'create',
+                requestResourceData: state.generationOutput,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+
         toast({
           variant: 'destructive',
           title: 'Database Error',
           description: `Failed to save project: ${error.message}`,
         })
-        // Optional: Mark the project as failed if it was created
+        
+        // Optional: Mark the project as failed if it was created but the update failed
         if (projectId) {
           try {
             await updateDoc(doc(firestore, 'projects', projectId), {
               status: 'failed',
               error:
                 error.message ||
-                'Failed to save to Firestore after generation.',
+                'Failed to save generated code to Firestore.',
             })
           } catch (updateError) {
-            console.error(
-              "Failed to update project status to 'failed'",
-              updateError
-            )
+            console.error("Failed to update project status to 'failed'", updateError)
           }
         }
       }
