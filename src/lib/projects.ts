@@ -37,7 +37,6 @@ export async function getProjects(): Promise<Project[]> {
 
     if (!user) throw new Error("User not authenticated");
 
-    // Removed orderBy("createdAt", "desc") to avoid composite index requirement
     const q = query(
       collection(db, "projects"),
       where("userId", "==", user.uid)
@@ -56,7 +55,7 @@ export async function getProjects(): Promise<Project[]> {
             : data.createdAt,
       } as Project;
     });
-
+    
     // Sort projects manually in descending order of creation time
     return projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
@@ -117,18 +116,21 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
 export async function saveProject(
   projectData: Omit<Project, "id" | "createdAt" | "userId">
 ): Promise<Project> {
+  const { db, auth } = getFirebase();
+  const user = auth.currentUser;
+
+  if (!user) {
+    console.error("Error saving project: User not authenticated.");
+    throw new Error("User not authenticated");
+  }
+
+  const payload = {
+    ...projectData,
+    userId: user.uid,
+    createdAt: serverTimestamp(),
+  };
+
   try {
-    const { db, auth } = getFirebase();
-    const user = auth.currentUser;
-
-    if (!user) throw new Error("User not authenticated");
-
-    const payload = {
-      ...projectData,
-      userId: user.uid,
-      createdAt: serverTimestamp(),
-    };
-
     const docRef = await addDoc(collection(db, "projects"), payload);
 
     return {
@@ -141,10 +143,10 @@ export async function saveProject(
     const permissionError = new FirestorePermissionError({
       path: "projects",
       operation: "create",
-      requestResourceData: projectData,
+      requestResourceData: payload, // Pass the full payload for better debugging
     });
     errorEmitter.emit("permission-error", permissionError);
-    console.error("Error saving project:", error);
+    // Re-throw the original error to be caught by the server action
     throw error;
   }
 }

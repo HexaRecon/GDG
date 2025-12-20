@@ -52,7 +52,7 @@ export function PromptForm() {
 
   return (
     <form action={formAction} className="space-y-4">
-      <input type="hidden" name="userId" value={user?.uid} />
+      <input type="hidden" name="userId" value={user?.uid ?? ''} />
       <Textarea
         name="prompt"
         placeholder="e.g., 'a blog platform with user authentication and markdown support'"
@@ -60,9 +60,6 @@ export function PromptForm() {
         required
       />
       <SubmitButton />
-      {state.message && !state.projectId && (
-        <p className="text-center text-sm text-destructive">{state.message}</p>
-      )}
     </form>
   )
 }
