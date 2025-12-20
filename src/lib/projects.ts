@@ -44,22 +44,7 @@ export async function getProjects(): Promise<Project[]> {
       where("userId", "==", user.uid)
     );
 
-    const snapshot = await getDocs(q).catch((error) => {
-      console.error("Error fetching projects:", error);
-      // Emit a permission error if that's the cause, but don't crash the app
-      if (error.code === 'permission-denied' || error.code === 'failed-precondition') {
-          const permissionError = new FirestorePermissionError({
-            path: "projects",
-            operation: "list",
-          });
-          errorEmitter.emit("permission-error", permissionError);
-      }
-      return null;
-    });
-
-    if (!snapshot) {
-      return [];
-    }
+    const snapshot = await getDocs(q);
 
     const projects = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
