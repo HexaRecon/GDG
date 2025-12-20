@@ -78,11 +78,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       },
       (error) => {
-        const permissionError = new FirestorePermissionError({
-          path: userDocRef.path,
-          operation: 'get',
-        });
-        errorEmitter.emit('permission-error', permissionError);
+        if (error.code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+              path: userDocRef.path,
+              operation: 'get',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
       });
       return () => unsubscribe();
     } else {
@@ -105,15 +107,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       planType: 'Free',
     };
     
-    setDoc(userDocRef, newUserProfile)
-        .catch((serverError) => {
+    try {
+        await setDoc(userDocRef, newUserProfile);
+    } catch (error) {
+        if ((error as any).code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
                 path: userDocRef.path,
                 operation: 'create',
                 requestResourceData: newUserProfile
             });
             errorEmitter.emit('permission-error', permissionError);
-        });
+        }
+    }
     
     setUser({ ...firebaseUser, displayName });
   };
@@ -136,15 +141,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       planType: 'Free',
     };
     
-    setDoc(userDocRef, newUserProfile, { merge: true })
-        .catch((serverError) => {
+    try {
+        await setDoc(userDocRef, newUserProfile, { merge: true });
+    } catch(error) {
+        if ((error as any).code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
                 path: userDocRef.path,
                 operation: 'create',
                 requestResourceData: newUserProfile
             });
             errorEmitter.emit('permission-error', permissionError);
-        });
+        }
+    }
   };
 
   const logout = async () => {
@@ -155,17 +163,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!user) throw new Error('You must be logged in to update your profile.');
     
     const userDocRef = doc(firestore, 'users', user.uid);
-    updateDoc(userDocRef, data)
-        .catch((serverError) => {
+    try {
+        await updateDoc(userDocRef, data);
+    } catch (error) {
+        if ((error as any).code === 'permission-denied') {
             const permissionError = new FirestorePermissionError({
                 path: userDocRef.path,
                 operation: 'update',
                 requestResourceData: data
             });
             errorEmitter.emit('permission-error', permissionError);
-        });
+        }
+    }
 
-    if (data.displayName) {
+    if (data.displayName && user) {
         await updateProfile(user, { displayName: data.displayName });
         setUser({ ...user, displayName: data.displayName });
     }

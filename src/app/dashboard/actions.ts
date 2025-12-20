@@ -109,8 +109,6 @@ app.listen(port, () => {
       userId: userId,
       projectId: projectId,
     })
-
-    const errorMessage = 'An unexpected error occurred during generation. Please check the logs.';
     
     if (projectId) {
       // If an error happened after the project document was created, update it with the error.
@@ -124,10 +122,10 @@ app.listen(port, () => {
       }
     }
     
-    if (error.code === 'permission-denied' || error.name === 'FirestorePermissionError' || error.message.includes('permission-denied')) {
-        return { message: 'Error: Firestore permission denied. Please check your security rules.' };
+    if (error.name === 'FirestorePermissionError' || (error.code && error.code.includes('permission-denied'))) {
+        return { message: 'Error: You do not have permission to create a project. Please check your Firestore security rules.' };
     }
     
-    return { message: errorMessage }
+    return { message: 'An unexpected error occurred during generation. Please check the logs.' }
   }
 }

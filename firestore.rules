@@ -7,16 +7,13 @@ service cloud.firestore {
     }
 
     match /projects/{projectId} {
-      // A user can read a project if they are the owner. This also covers list queries.
+      // Users can read/list their own projects.
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
-      
-      // A user can list their own projects
-      allow list: if request.auth != null && request.query.where.userId == request.auth.uid;
 
-      // A user can create a project if the new document's userId matches their own
+      // Users can create a project if the userId matches their own uid.
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
 
-      // A user can update/delete a project if they are the owner
+      // Users can update/delete their own projects.
       allow update, delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
   }

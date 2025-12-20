@@ -96,10 +96,11 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
 
     const data = snap.data();
     if (data.userId !== user.uid) {
-      throw new FirestorePermissionError({
+      errorEmitter.emit('permission-error', new FirestorePermissionError({
         path: `projects/${id}`,
         operation: "get",
-      });
+      }));
+      return undefined;
     }
 
     return {
@@ -110,11 +111,16 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
           ? data.createdAt.toDate().toISOString()
           : data.createdAt,
     } as Project;
-  } catch (error) {
-    console.error("Error fetching project:", error);
-    if (error instanceof FirestorePermissionError) {
-      errorEmitter.emit('permission-error', error);
+  } catch (error: any) {
+     if (error.code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: `projects/${id}`,
+          operation: "get",
+        });
+        errorEmitter.emit("permission-error", permissionError);
+        throw permissionError;
     }
+    console.error("Error fetching project:", error);
     return undefined;
   }
 }
@@ -143,6 +149,15 @@ export async function saveProject(
     const docRef = await addDoc(collection(db, "projects"), payload);
     return { id: docRef.id };
   } catch (error) {
+    if ((error as any).code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: "projects",
+          operation: "create",
+          requestResourceData: payload,
+        });
+        errorEmitter.emit("permission-error", permissionError);
+        throw permissionError;
+    }
     console.error("Error saving new project:", error);
     throw error;
   }
@@ -162,6 +177,15 @@ export async function updateProject(
     try {
         await updateDoc(projectRef, data);
     } catch(error) {
+        if ((error as any).code === 'permission-denied') {
+            const permissionError = new FirestorePermissionError({
+              path: `projects/${projectId}`,
+              operation: "update",
+              requestResourceData: data,
+            });
+            errorEmitter.emit("permission-error", permissionError);
+            throw permissionError;
+        }
         console.error("Error updating project:", error);
         throw error;
     }
