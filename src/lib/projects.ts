@@ -44,8 +44,9 @@ export async function getProjects(): Promise<Project[]> {
     const projectsCollection = collection(db, "projects");
     const q = query(
       projectsCollection,
-      where("userId", "==", user.uid),
-      orderBy("createdAt", "desc")
+      where("userId", "==", user.uid)
+      // NOTE: We've removed orderBy('createdAt', 'desc') to avoid needing a composite index.
+      // Sorting will be handled client-side.
     );
 
     const snapshot = await getDocs(q);
@@ -61,8 +62,9 @@ export async function getProjects(): Promise<Project[]> {
             : data.createdAt,
       } as Project;
     });
-
-    return projects;
+    
+    // Sort projects by creation date in descending order on the client.
+    return projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   } catch (error) {
     if ((error as any).code === 'permission-denied') {
