@@ -30,22 +30,36 @@ function getFirebaseClient() {
  * This function is intended for client-side use.
  */
 export async function getProjects(): Promise<Project[]> {
-  try {
     const { db, auth } = getFirebaseClient();
     const user = auth.currentUser;
 
-    if (!user) throw new Error("User not authenticated");
+    if (!user) {
+      console.error("User not authenticated");
+      return [];
+    };
 
     const projectsCollection = collection(db, "projects");
     const q = query(
       projectsCollection,
       where("userId", "==", user.uid)
-      // NOTE: A compound query with orderBy requires a composite index in Firestore.
-      // To avoid a permission error if the index is missing, we sort on the client.
-      // orderBy("createdAt", "desc")
     );
 
-    const snapshot = await getDocs(q);
+    const snapshot = await getDocs(q).catch((error) => {
+      console.error("Error fetching projects:", error);
+      // Emit a permission error if that's the cause, but don't crash the app
+      if (error.code === 'permission-denied' || error.code === 'failed-precondition') {
+          const permissionError = new FirestorePermissionError({
+            path: "projects",
+            operation: "list",
+          });
+          errorEmitter.emit("permission-error", permissionError);
+      }
+      return null;
+    });
+
+    if (!snapshot) {
+      return [];
+    }
 
     const projects = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
@@ -59,23 +73,10 @@ export async function getProjects(): Promise<Project[]> {
       } as Project;
     });
     
-    // Sort projects by creation date, descending
+    // Sort projects by creation date, descending on the client
     projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return projects;
-
-  } catch (error) {
-    if ((error as any).code === 'permission-denied' || (error as any).code === 'failed-precondition') {
-        const permissionError = new FirestorePermissionError({
-          path: "projects",
-          operation: "list",
-        });
-        errorEmitter.emit("permission-error", permissionError);
-        throw permissionError;
-    }
-    console.error("Error fetching projects:", error);
-    return [];
-  }
 }
 
 /**
