@@ -2,7 +2,7 @@
 
 import { z } from 'zod'
 import { FieldValue } from 'firebase-admin/firestore'
-import { db, getProjectById as getProjectByIdAdmin } from '@/firebase/admin'
+import { db } from '@/firebase/admin'
 import type { Project } from '@/lib/types'
 
 
@@ -14,6 +14,9 @@ async function saveProject(
   userId: string,
   projectData: { prompt: string; status: 'pending' }
 ): Promise<{ id: string }> {
+  if (!db) {
+    throw new Error('Firestore is not initialized. Check server configuration.');
+  }
   const payload = {
     ...projectData,
     userId: userId,
@@ -31,6 +34,9 @@ async function updateProject(
   projectId: string,
   data: Partial<Omit<Project, 'id'>>
 ): Promise<void> {
+  if (!db) {
+    throw new Error('Firestore is not initialized. Check server configuration.');
+  }
   const projectRef = db.collection('projects').doc(projectId)
   await projectRef.update(data)
 }
@@ -56,6 +62,12 @@ export async function createProjectFromPrompt(
     return {
       message:
         'Authentication error: You must be logged in to create a project.',
+    }
+  }
+  
+  if (!db) {
+    return {
+        message: 'Server configuration error: Firestore is not available.'
     }
   }
 
