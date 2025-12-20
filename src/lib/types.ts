@@ -19,12 +19,14 @@ export interface Project {
   id: string
   userId: string
   prompt: string
-  blueprint: string
-  backendCode: string
-  frontendCode: string
-  devopsConfig: string
-  monitoringConfig: string
-  documentation: string
-  apiExplorerCode: string
+  blueprint?: string
+  backendCode?: string
+  frontendCode?: string
+  devopsConfig?: string
+  monitoringConfig?: string
+  documentation?: string
+  apiExplorerCode?: string
   createdAt: string;
+  status: 'pending' | 'generated' | 'failed';
+  error?: string;
 }

@@ -13,6 +13,8 @@ import {
   where,
   orderBy,
   Timestamp,
+  updateDoc,
+  FieldValue,
 } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import { initializeFirebase } from "@/firebase";
@@ -42,9 +44,8 @@ export async function getProjects(): Promise<Project[]> {
     const projectsCollection = collection(db, "projects");
     const q = query(
       projectsCollection,
-      where("userId", "==", user.uid)
-      // Removing orderBy to avoid needing a composite index.
-      // orderBy("createdAt", "desc")
+      where("userId", "==", user.uid),
+      orderBy("createdAt", "desc")
     );
 
     const snapshot = await getDocs(q);
@@ -60,18 +61,18 @@ export async function getProjects(): Promise<Project[]> {
             : data.createdAt,
       } as Project;
     });
-    
-    // Sort on the client-side instead of in the query
-    projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
     return projects;
 
   } catch (error) {
-    const permissionError = new FirestorePermissionError({
-      path: "projects",
-      operation: "list",
-    });
-    errorEmitter.emit("permission-error", permissionError);
+    if ((error as any).code === 'permission-denied') {
+        const permissionError = new FirestorePermissionError({
+          path: "projects",
+          operation: "list",
+        });
+        errorEmitter.emit("permission-error", permissionError);
+        throw permissionError;
+    }
     console.error("Error fetching projects:", error);
     return [];
   }
@@ -118,34 +119,50 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
   }
 }
 
+type ProjectCreationData = {
+    prompt: string;
+    status: 'pending';
+    createdAt: FieldValue;
+}
+
 /**
- * Save a project. This can be called from server actions.
+ * Save a new project with initial data.
  */
 export async function saveProject(
   userId: string,
-  projectData: Omit<Project, "id" | "createdAt" | "userId">
-): Promise<Project> {
-  // IMPORTANT: This function does not use client-side auth.
-  // It relies on the userId passed from the server action.
+  projectData: ProjectCreationData
+): Promise<{id: string}> {
   const { db } = getFirebaseClient();
 
   const payload = {
     ...projectData,
     userId: userId,
-    createdAt: serverTimestamp(),
   };
 
   try {
     const docRef = await addDoc(collection(db, "projects"), payload);
-
-    return {
-      id: docRef.id,
-      ...projectData,
-      userId: userId,
-      createdAt: new Date().toISOString(),
-    } as Project;
+    return { id: docRef.id };
   } catch (error) {
-    // We re-throw the original error to be handled by the server action
+    console.error("Error saving new project:", error);
     throw error;
   }
+}
+
+
+/**
+ * Update an existing project document.
+ */
+export async function updateProject(
+    projectId: string,
+    data: Partial<Project>
+): Promise<void> {
+    const { db } = getFirebaseClient();
+    const projectRef = doc(db, 'projects', projectId);
+    
+    try {
+        await updateDoc(projectRef, data);
+    } catch(error) {
+        console.error("Error updating project:", error);
+        throw error;
+    }
 }
