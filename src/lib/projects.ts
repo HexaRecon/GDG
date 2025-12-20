@@ -43,8 +43,10 @@ export async function getProjects(): Promise<Project[]> {
     const projectsCollection = collection(db, "projects");
     const q = query(
       projectsCollection,
-      where("userId", "==", user.uid),
-      orderBy("createdAt", "desc")
+      where("userId", "==", user.uid)
+      // NOTE: A compound query with orderBy requires a composite index in Firestore.
+      // To avoid a permission error if the index is missing, we sort on the client.
+      // orderBy("createdAt", "desc")
     );
 
     const snapshot = await getDocs(q);
@@ -61,6 +63,9 @@ export async function getProjects(): Promise<Project[]> {
       } as Project;
     });
     
+    // Sort projects by creation date, descending
+    projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
     return projects;
 
   } catch (error) {
