@@ -1,4 +1,3 @@
-
 "use client";
 
 import type { Project } from "./types";
@@ -38,15 +37,15 @@ export async function getProjects(): Promise<Project[]> {
 
     if (!user) throw new Error("User not authenticated");
 
+    // Removed orderBy("createdAt", "desc") to avoid composite index requirement
     const q = query(
       collection(db, "projects"),
-      where("userId", "==", user.uid),
-      orderBy("createdAt", "desc")
+      where("userId", "==", user.uid)
     );
 
     const snapshot = await getDocs(q);
 
-    return snapshot.docs.map((docSnap) => {
+    const projects = snapshot.docs.map((docSnap) => {
       const data = docSnap.data();
       return {
         id: docSnap.id,
@@ -57,6 +56,10 @@ export async function getProjects(): Promise<Project[]> {
             : data.createdAt,
       } as Project;
     });
+
+    // Sort projects manually in descending order of creation time
+    return projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
   } catch (error) {
     const permissionError = new FirestorePermissionError({
       path: "projects",
@@ -101,6 +104,9 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
     } as Project;
   } catch (error) {
     console.error("Error fetching project:", error);
+    if (error instanceof FirestorePermissionError) {
+      errorEmitter.emit('permission-error', error);
+    }
     return undefined;
   }
 }
@@ -135,6 +141,7 @@ export async function saveProject(
     const permissionError = new FirestorePermissionError({
       path: "projects",
       operation: "create",
+      requestResourceData: projectData,
     });
     errorEmitter.emit("permission-error", permissionError);
     console.error("Error saving project:", error);
