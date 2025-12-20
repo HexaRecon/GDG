@@ -13,29 +13,28 @@ interface FormState {
 
 const formSchema = z.object({
   prompt: z.string().min(10, 'Prompt must be at least 10 characters long.'),
-  userId: z.string().min(1, 'User must be authenticated.'),
 })
 
 export async function createProjectFromPrompt(
+  userId: string,
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
+  if (!userId) {
+    return { message: 'Authentication error: You must be logged in to create a project.' }
+  }
+    
   const validatedFields = formSchema.safeParse({
     prompt: formData.get('prompt'),
-    userId: formData.get('userId'),
   })
 
   if (!validatedFields.success) {
-    // This handles the case where userId might be missing from the form.
-    if (validatedFields.error.flatten().fieldErrors.userId) {
-        return { message: 'Authentication error: You must be logged in to create a project.' }
-    }
     return {
       message: validatedFields.error.flatten().fieldErrors.prompt?.[0] || 'Invalid prompt provided.',
     }
   }
 
-  const { prompt, userId } = validatedFields.data
+  const { prompt } = validatedFields.data
 
   try {
     // 1. Prompt to Blueprint

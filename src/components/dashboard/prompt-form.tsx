@@ -28,7 +28,11 @@ export function PromptForm() {
   const { user } = useAuth()
   const router = useRouter()
   const { toast } = useToast()
-  const [state, formAction] = useActionState(createProjectFromPrompt, {
+
+  // Bind the userId to the server action
+  const createProjectAction = createProjectFromPrompt.bind(null, user?.uid ?? '')
+
+  const [state, formAction] = useActionState(createProjectAction, {
     message: '',
     projectId: null,
   })
@@ -52,7 +56,6 @@ export function PromptForm() {
 
   return (
     <form action={formAction} className="space-y-4">
-      <input type="hidden" name="userId" value={user?.uid ?? ''} />
       <Textarea
         name="prompt"
         placeholder="e.g., 'a blog platform with user authentication and markdown support'"
