@@ -1,4 +1,4 @@
-import { getProjectById } from '@/lib/projects'
+import { getProjectById } from '@/firebase/admin'
 import { notFound } from 'next/navigation'
 import {
   Tabs,

@@ -10,6 +10,7 @@ import {
   query,
   where,
   Timestamp,
+  orderBy,
 } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import { initializeFirebase } from "@/firebase";
@@ -30,20 +31,18 @@ function getFirebaseClient() {
  * This function is intended for client-side use.
  */
 export async function getProjects(): Promise<Project[]> {
-    const { db, auth } = getFirebaseClient();
-    const user = auth.currentUser;
+  const { db, auth } = getFirebaseClient();
+  const user = auth.currentUser;
 
-    if (!user) {
-      console.error("User not authenticated");
-      return [];
-    };
+  if (!user) {
+    console.error("User not authenticated");
+    return [];
+  }
 
-    const projectsCollection = collection(db, "projects");
-    const q = query(
-      projectsCollection,
-      where("userId", "==", user.uid)
-    );
+  const projectsCollection = collection(db, "projects");
+  const q = query(projectsCollection, where("userId", "==", user.uid));
 
+  try {
     const snapshot = await getDocs(q);
 
     const projects = snapshot.docs.map((docSnap) => {
@@ -57,18 +56,45 @@ export async function getProjects(): Promise<Project[]> {
             : data.createdAt,
       } as Project;
     });
-    
+
     // Sort projects by creation date, descending on the client
-    projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    projects.sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
 
     return projects;
+  } catch (error: any) {
+    if (
+      error.code === "permission-denied" ||
+      error.code === "failed-precondition"
+    ) {
+      // It's likely a composite index is missing. Log a more helpful error.
+      console.error(
+        "Firestore permission error in getProjects. This may be due to a missing composite index. Please check your Firestore indexes.",
+        error
+      );
+      // Re-throw as a permission error so the UI can handle it.
+      const permissionError = new FirestorePermissionError({
+        path: `projects`,
+        operation: "list",
+      });
+      errorEmitter.emit("permission-error", permissionError);
+      throw permissionError;
+    }
+    // For other errors, just log them.
+    console.error("Error fetching projects:", error);
+    throw error;
+  }
 }
 
 /**
  * Fetch a single project.
  * This function is intended for client-side use.
  */
-export async function getProjectById(id: string): Promise<Project | undefined> {
+export async function getProjectById(
+  id: string
+): Promise<Project | undefined> {
   try {
     const { db, auth } = getFirebaseClient();
     const user = auth.currentUser;
@@ -82,10 +108,13 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
 
     const data = snap.data();
     if (data.userId !== user.uid) {
-      errorEmitter.emit('permission-error', new FirestorePermissionError({
-        path: `projects/${id}`,
-        operation: "get",
-      }));
+      errorEmitter.emit(
+        "permission-error",
+        new FirestorePermissionError({
+          path: `projects/${id}`,
+          operation: "get",
+        })
+      );
       return undefined;
     }
 
@@ -98,13 +127,16 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
           : data.createdAt,
     } as Project;
   } catch (error: any) {
-     if (error.code === 'permission-denied' || error.code === 'failed-precondition') {
-        const permissionError = new FirestorePermissionError({
-          path: `projects/${id}`,
-          operation: "get",
-        });
-        errorEmitter.emit("permission-error", permissionError);
-        throw permissionError;
+    if (
+      error.code === "permission-denied" ||
+      error.code === "failed-precondition"
+    ) {
+      const permissionError = new FirestorePermissionError({
+        path: `projects/${id}`,
+        operation: "get",
+      });
+      errorEmitter.emit("permission-error", permissionError);
+      throw permissionError;
     }
     console.error("Error fetching project:", error);
     return undefined;
