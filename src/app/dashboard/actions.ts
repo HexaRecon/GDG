@@ -5,8 +5,6 @@ import { multiAgentCodeGeneration } from '@/ai/flows/multi-agent-code-generation
 import { generateApiExplorer } from '@/ai/flows/integrated-api-explorer'
 import { saveProject } from '@/lib/projects'
 import { z } from 'zod'
-import { getAuth } from 'firebase/auth'
-import { initializeFirebase } from '@/firebase'
 
 interface FormState {
   message: string
@@ -22,20 +20,16 @@ export async function createProjectFromPrompt(
   prevState: FormState,
   formData: FormData
 ): Promise<FormState> {
-  // Pre-generation check: Authentication
-  // Although we get userId from the form, this is a server-side check.
-  const { auth } = initializeFirebase()
-  const user = auth.currentUser
-  if (!user || user.uid !== formData.get('userId')) {
-    return { message: 'Authentication error: You must be logged in to create a project.' }
-  }
-
   const validatedFields = formSchema.safeParse({
     prompt: formData.get('prompt'),
     userId: formData.get('userId'),
   })
 
   if (!validatedFields.success) {
+    // This handles the case where userId might be missing from the form.
+    if (validatedFields.error.flatten().fieldErrors.userId) {
+        return { message: 'Authentication error: You must be logged in to create a project.' }
+    }
     return {
       message: validatedFields.error.flatten().fieldErrors.prompt?.[0] || 'Invalid prompt provided.',
     }
