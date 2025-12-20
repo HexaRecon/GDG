@@ -18,25 +18,35 @@ export function DownloadButton({ project }: DownloadButtonProps) {
     setIsZipping(true)
     try {
       const zip = new JSZip()
+      const projectFolder = zip.folder('my-generated-service')
 
       // Add backend code
-      zip.folder('backend')?.file('main.py', project.backendCode)
+      projectFolder?.file('index.js', project.backendCode || '')
+      
+      const packageJson = `
+{
+  "name": "generated-service-${project.id}",
+  "version": "1.0.0",
+  "description": "A microservice generated for the prompt: ${project.prompt}",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
+  }
+}
+`.trim();
+      projectFolder?.file('package.json', packageJson)
+
 
       // Add frontend code
-      zip.folder('frontend')?.file('App.tsx', project.frontendCode)
-
-      // Add DevOps config
-      zip.folder('devops')?.file('docker-compose.yml', project.devopsConfig)
-      
-      // Add Monitoring config
-      zip.folder('monitoring')?.file('grafana-dashboard.json', project.monitoringConfig)
+      projectFolder?.file('App.js', project.frontendCode || '')
 
       // Add Documentation
-      zip.file('README.md', project.documentation)
+      projectFolder?.file('README.md', project.documentation || '')
       
-      // Add API Explorer
-      zip.file('api-explorer.html', project.apiExplorerCode)
-
       // Generate and save the zip file
       const content = await zip.generateAsync({ type: 'blob' })
       const projectName = project.prompt.toLowerCase().replace(/\s+/g, '-').slice(0, 20)

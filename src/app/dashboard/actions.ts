@@ -2,6 +2,7 @@
 
 import { saveProject, updateProject } from '@/lib/projects'
 import { z } from 'zod'
+import { generateService } from '@/ai/flows/generate-service-flow'
 
 interface FormState {
   message: string
@@ -35,32 +36,22 @@ export async function createProjectFromPrompt(
   let projectId: string | undefined;
 
   try {
-    // 1. Create a real Firestore document to track the project
+    // Step 1: Create a real Firestore document to track the project
+    console.log(`[GenesisAI] Step 1: Creating project document for prompt: "${prompt}"`);
     const initialProject = await saveProject(userId, {
       prompt,
       status: 'pending',
     });
     projectId = initialProject.id;
-    console.log(`[GenesisAI] Step 1: Created project document with ID: ${projectId}`);
+    console.log(`[GenesisAI] Step 1 Complete: Created project document with ID: ${projectId}`);
 
 
-    // 2. Generate real backend code (simplified, template-based)
-    console.log(`[GenesisAI] Step 2: Generating code templates for prompt: "${prompt}"`);
-    const backendCode = `
-const express = require('express');
-const app = express();
-const port = 3001;
-
-// API endpoint based on the prompt: "${prompt}"
-app.get('/api/data', (req, res) => {
-  res.json({ message: 'Hello from your generated microservice!', prompt: "${prompt}" });
-});
-
-app.listen(port, () => {
-  console.log(\`Server listening at http://localhost:\${port}\`);
-});
-`.trim();
+    // Step 2: Generate real code templates using a Genkit flow
+    console.log(`[GenesisAI] Step 2: Calling AI to generate code templates...`);
+    const generatedOutput = await generateService({ prompt });
+    console.log(`[GenesisAI] Step 2 Complete: AI generation finished.`);
     
+    // Step 3: Define other generated assets (like package.json, which is template-based)
     const packageJson = `
 {
   "name": "generated-service-${projectId}",
@@ -71,35 +62,13 @@ app.listen(port, () => {
     "start": "node index.js"
   },
   "dependencies": {
-    "express": "^4.18.2"
+    "express": "^4.18.2",
+    "cors": "^2.8.5"
   }
 }
 `.trim();
 
-    // 3. Define other generated assets (as plain text)
-    const frontendCode = `
-import React from 'react';
-
-function App() {
-  const [message, setMessage] = React.useState('');
-
-  React.useEffect(() => {
-    fetch('/api/data')
-      .then(res => res.json())
-      .then(data => setMessage(data.message));
-  }, []);
-
-  return (
-    <div>
-      <h1>Generated Frontend</h1>
-      <p>Message from backend: {message}</p>
-    </div>
-  );
-}
-
-export default App;
-`.trim();
-    const documentation = `## Documentation for: ${prompt}\n\nThis document describes the generated microservice. The backend is a simple Express.js server with one endpoint.`;
+    // The API explorer is now a static explanation since we are not generating OpenAPI specs.
     const apiExplorerCode = `
 <!DOCTYPE html>
 <html>
@@ -110,6 +79,7 @@ export default App;
         .endpoint { border: 1px solid #333; border-radius: 4px; padding: 1rem; margin-bottom: 1rem; background-color: #2a2a2a; }
         .method { font-weight: bold; color: #61afef; }
         .path { font-family: monospace; }
+        p { color: #aaa; }
     </style>
 </head>
 <body>
@@ -117,28 +87,29 @@ export default App;
     <div class="endpoint">
         <span class="method">GET</span>
         <span class="path">/api/data</span>
-        <p>Returns a simple JSON object.</p>
+        <p>This is a sample endpoint generated for your project. To see the full implementation, check the generated <code>index.js</code> file.</p>
     </div>
 </body>
 </html>`.trim();
     
-    // 4. Update the project document with the generated content and set status to 'generated'
+    // Step 4: Update the project document with the generated content and set status to 'generated'
     console.log(`[GenesisAI] Step 3: Saving generated files to Firestore for project ID: ${projectId}`);
     await updateProject(projectId, {
-      backendCode: backendCode,
-      frontendCode: frontendCode,
-      devopsConfig: `# DevOps config generation is not implemented yet.`, // Explicitly state it's not implemented
-      monitoringConfig: `# Monitoring config generation is not implemented yet.`,
-      documentation: documentation,
+      backendCode: generatedOutput.backendCode,
+      frontendCode: generatedOutput.frontendCode,
+      // NOTE: DevOps and Monitoring are not implemented. Explicitly state this.
+      devopsConfig: `# DevOps config generation is not implemented in this version.`,
+      monitoringConfig: `# Monitoring config generation is not implemented in this version.`,
+      documentation: generatedOutput.documentation,
       apiExplorerCode: apiExplorerCode,
       status: 'generated',
     });
-    console.log(`[GenesisAI] Step 4: Project generation complete.`);
+    console.log(`[GenesisAI] Step 3 Complete: Project generation finished successfully.`);
 
     return { message: 'Project created successfully!', projectId: projectId }
 
   } catch (error: any) {
-    console.error('[GenesisAI] An error occurred during project generation:', {
+    console.error('[GenesisAI] A critical error occurred during project generation:', {
       errorMessage: error.message,
       errorStack: error.stack,
       prompt: prompt,
@@ -146,22 +117,23 @@ export default App;
       projectId: projectId,
     })
     
+    // Step 5: If any step fails, mark the project as 'failed' in Firestore
     if (projectId) {
-      // If an error happened after the project document was created, update it with the error.
       try {
         await updateProject(projectId, {
           status: 'failed',
-          error: error.message || 'Unknown error',
+          error: error.message || 'An unknown error occurred during generation.',
         });
       } catch (updateError) {
-        console.error('[GenesisAI] Failed to update project with error state:', updateError);
+        console.error('[GenesisAI] CRITICAL: Failed to update project with error state:', updateError);
       }
     }
     
+    // Step 6: Return a specific error message
     if (error.name === 'FirestorePermissionError' || (error.code && error.code.includes('permission-denied'))) {
-        return { message: 'Error: You do not have permission to create a project. Please check your Firestore security rules.' };
+        return { message: 'Error: You do not have permission to create this project. Please check your Firestore security rules.' };
     }
     
-    return { message: 'An unexpected error occurred during generation. Please check the logs.' }
+    return { message: `Generation failed: ${error.message || 'Please check the server logs for more details.'}` }
   }
 }
