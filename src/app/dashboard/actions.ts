@@ -44,7 +44,7 @@ export async function createProjectFromPrompt(
     // 2. Multi-agent code generation
     const codeGenResult = await multiAgentCodeGeneration({ blueprint })
 
-    // 3. Generate API Explorer (using a mock for now)
+    // 3. Generate API Explorer
     const mockApiDefinition = JSON.stringify({
       openapi: '3.0.0',
       info: {
@@ -66,26 +66,25 @@ export async function createProjectFromPrompt(
     })
 
     // 4. Save the project to Firestore
-    const newProject = await saveProject({
+    const projectData = {
       prompt,
       blueprint,
       ...codeGenResult,
       apiExplorerCode: apiExplorerResult.explorerCode,
-    })
+    }
+    const newProject = await saveProject(userId, projectData)
 
     return { message: 'Project created successfully!', projectId: newProject.id }
   } catch (error: any) {
-    // Structured error logging
     console.error('An error occurred during project generation:', {
       errorMessage: error.message,
       errorStack: error.stack,
       prompt: prompt,
       userId: userId,
     })
-
-    // User-friendly but specific feedback
-    if (error.name === 'FirestorePermissionError' || error.message.includes('permission-denied')) {
-      return { message: 'Error: Firestore permission denied. Please check your security rules.' }
+    
+    if (error.code === 'permission-denied' || error.name === 'FirestorePermissionError' || error.message.includes('permission-denied')) {
+        return { message: 'Error: Firestore permission denied. Please check your security rules.' };
     }
     
     return { message: 'An unexpected error occurred during generation. Please check the logs.' }
