@@ -18,11 +18,11 @@ function parseAndAddFiles(zipFolder: JSZip | null, fileContent: string, isDevOps
   const sections = fileContent.split(fileSeparator).filter(Boolean)
 
   sections.forEach((section) => {
-    const lines = section.split('\\n')
+    const lines = section.split('\n')
     const filePath = lines[0]?.trim()
     if (!filePath) return
 
-    const content = lines.slice(2).join('\\n')
+    const content = lines.slice(2).join('\n')
     const cleanedPath = filePath.replace(/---/g, '').trim()
 
     if (cleanedPath) {
@@ -39,7 +39,7 @@ export function DownloadButton({ project }: DownloadButtonProps) {
     setIsZipping(true)
     try {
       const zip = new JSZip()
-      const projectFolder = zip.folder(project.prompt.toLowerCase().replace(/\\s+/g, '-').slice(0, 30) || 'my-generated-service');
+      const projectFolder = zip.folder(project.prompt.toLowerCase().replace(/\s+/g, '-').slice(0, 30) || 'my-generated-service');
 
       if (!projectFolder) {
         throw new Error("Could not create project folder in zip.");
@@ -60,10 +60,10 @@ export function DownloadButton({ project }: DownloadButtonProps) {
       const k8sFolder = projectFolder.folder('k8s')
       const devopsFiles = project.devopsConfig?.split('---').filter(s => s.includes('k8s/')) || []
       devopsFiles.forEach(filePart => {
-        const pathMatch = filePart.match(/# File: (k8s\\/[^\\n]+)/)
+        const pathMatch = filePart.match(/# File: (k8s\/[^\n]+)/)
         if (pathMatch) {
             const path = pathMatch[1].replace('k8s/', '').trim()
-            const content = filePart.replace(/# File: k8s\\/[^\\n]+\\n\\n/g, '')
+            const content = filePart.replace(/# File: k8s\/[^\n]+\n\n/g, '')
             k8sFolder?.file(path, content)
         }
       })
@@ -78,7 +78,7 @@ export function DownloadButton({ project }: DownloadButtonProps) {
       
       // Generate and save the zip file
       const content = await zip.generateAsync({ type: 'blob' })
-      const projectName = project.prompt.toLowerCase().replace(/\\s+/g, '-').slice(0, 20)
+      const projectName = project.prompt.toLowerCase().replace(/\s+/g, '-').slice(0, 20)
       saveAs(content, `${projectName}-service.zip`)
     } catch (error) {
       console.error('Error creating zip file:', error)
