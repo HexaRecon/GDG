@@ -11,9 +11,11 @@ import {
 interface CodeViewerProps {
   backendCode: string
   frontendCode: string
+  backendTitle?: string
+  frontendTitle?: string
 }
 
-export function CodeViewer({ backendCode, frontendCode }: CodeViewerProps) {
+export function CodeViewer({ backendCode, frontendCode, backendTitle = 'Backend', frontendTitle = 'Frontend' }: CodeViewerProps) {
   return (
     <Card>
       <CardHeader>
@@ -22,8 +24,8 @@ export function CodeViewer({ backendCode, frontendCode }: CodeViewerProps) {
       <CardContent>
         <Tabs defaultValue="backend" className="w-full">
           <TabsList>
-            <TabsTrigger value="backend">Backend</TabsTrigger>
-            <TabsTrigger value="frontend">Frontend</TabsTrigger>
+            <TabsTrigger value="backend">{backendTitle}</TabsTrigger>
+            <TabsTrigger value="frontend">{frontendTitle}</TabsTrigger>
           </TabsList>
           <TabsContent value="backend">
             <div className="h-[500px] overflow-auto rounded-md border bg-secondary/20 p-4">

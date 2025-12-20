@@ -19,7 +19,6 @@ export interface Project {
   id: string
   userId: string
   prompt: string
-  blueprint?: string
   backendCode?: string
   frontendCode?: string
   devopsConfig?: string

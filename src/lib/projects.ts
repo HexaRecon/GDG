@@ -14,7 +14,6 @@ import {
   orderBy,
   Timestamp,
   updateDoc,
-  FieldValue,
 } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import { initializeFirebase } from "@/firebase";
@@ -44,9 +43,8 @@ export async function getProjects(): Promise<Project[]> {
     const projectsCollection = collection(db, "projects");
     const q = query(
       projectsCollection,
-      where("userId", "==", user.uid)
-      // NOTE: We've removed orderBy('createdAt', 'desc') to avoid needing a composite index.
-      // Sorting will be handled client-side.
+      where("userId", "==", user.uid),
+      orderBy("createdAt", "desc")
     );
 
     const snapshot = await getDocs(q);
@@ -63,11 +61,10 @@ export async function getProjects(): Promise<Project[]> {
       } as Project;
     });
     
-    // Sort projects by creation date in descending order on the client.
-    return projects.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return projects;
 
   } catch (error) {
-    if ((error as any).code === 'permission-denied') {
+    if ((error as any).code === 'permission-denied' || (error as any).code === 'failed-precondition') {
         const permissionError = new FirestorePermissionError({
           path: "projects",
           operation: "list",
@@ -114,7 +111,7 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
           : data.createdAt,
     } as Project;
   } catch (error: any) {
-     if (error.code === 'permission-denied') {
+     if (error.code === 'permission-denied' || error.code === 'failed-precondition') {
         const permissionError = new FirestorePermissionError({
           path: `projects/${id}`,
           operation: "get",
@@ -130,7 +127,6 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
 type ProjectCreationData = {
     prompt: string;
     status: 'pending';
-    createdAt: FieldValue;
 }
 
 /**
@@ -145,13 +141,14 @@ export async function saveProject(
   const payload = {
     ...projectData,
     userId: userId,
+    createdAt: serverTimestamp(),
   };
 
   try {
     const docRef = await addDoc(collection(db, "projects"), payload);
     return { id: docRef.id };
   } catch (error) {
-    if ((error as any).code === 'permission-denied') {
+    if ((error as any).code === 'permission-denied' || (error as any).code === 'failed-precondition') {
         const permissionError = new FirestorePermissionError({
           path: "projects",
           operation: "create",
@@ -179,7 +176,7 @@ export async function updateProject(
     try {
         await updateDoc(projectRef, data);
     } catch(error) {
-        if ((error as any).code === 'permission-denied') {
+        if ((error as any).code === 'permission-denied' || (error as any).code === 'failed-precondition') {
             const permissionError = new FirestorePermissionError({
               path: `projects/${projectId}`,
               operation: "update",
