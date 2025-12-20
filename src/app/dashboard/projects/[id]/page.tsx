@@ -11,6 +11,7 @@ import { Network, Code, FileText, Monitor, Palmtree } from 'lucide-react'
 import Image from 'next/image'
 import { PlaceHolderImages } from '@/lib/placeholder-images'
 import { CodeViewer } from '@/components/project/code-viewer'
+import { DownloadButton } from '@/components/project/download-button'
 
 export default async function ProjectPage({
   params,
@@ -28,11 +29,14 @@ export default async function ProjectPage({
 
   return (
     <div className="container mx-auto max-w-7xl p-4 md:p-8">
-      <div className="mb-6">
-        <h1 className="font-headline text-3xl font-bold">{project.prompt}</h1>
-        <p className="text-muted-foreground">
-          Generated on {new Date(project.createdAt).toLocaleString()}
-        </p>
+      <div className="mb-6 flex flex-col items-start gap-4 md:flex-row md:items-center md:justify-between">
+        <div className='flex-1'>
+            <h1 className="font-headline text-3xl font-bold">{project.prompt}</h1>
+            <p className="text-muted-foreground">
+            Generated on {new Date(project.createdAt).toLocaleString()}
+            </p>
+        </div>
+        <DownloadButton project={project} />
       </div>
 
       <Tabs defaultValue="api" className="w-full">
