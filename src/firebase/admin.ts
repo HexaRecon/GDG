@@ -2,27 +2,55 @@ import * as admin from 'firebase-admin'
 import type { Project } from '@/lib/types'
 import { Timestamp } from 'firebase-admin/firestore'
 
-const serviceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_KEY
-  ? JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_KEY)
-  : undefined
+// This function safely initializes the Firebase Admin SDK.
+function initializeAdmin() {
+  if (admin.apps.length > 0) {
+    return admin.app()
+  }
 
-if (!admin.apps.length) {
+  const serviceAccountKey = process.env.FIREBASE_SERVICE_ACCOUNT_KEY
+  if (!serviceAccountKey) {
+    // Only log this error if we are in a server-side environment where it's expected.
+    if (typeof window === 'undefined') {
+        console.error(
+        'Firebase Admin initialization failed: FIREBASE_SERVICE_ACCOUNT_KEY environment variable is not set.'
+        )
+    }
+    return null
+  }
+
   try {
-    admin.initializeApp({
+    const serviceAccount = JSON.parse(serviceAccountKey)
+    return admin.initializeApp({
       credential: admin.credential.cert(serviceAccount),
     })
-  } catch (e: any) {
-    console.error('Firebase Admin Initialization Error', e.stack)
+  } catch (error: any) {
+    console.error('Firebase Admin Initialization Error:', error.message)
+    return null
   }
 }
 
-export const db = admin.firestore()
+// Initialize the app
+const adminApp = initializeAdmin()
+
+// Safely export the firestore instance
+export const db = adminApp ? admin.firestore() : (null as unknown as admin.firestore.Firestore);
+if (!db) {
+    if (typeof window === 'undefined') {
+        console.warn("Firestore is not available. Server-side database operations will fail.");
+    }
+}
+
 
 /**
  * Fetch a single project using the Admin SDK.
  * This function is intended for server-side use.
  */
 export async function getProjectById(id: string): Promise<Project | undefined> {
+  if (!db) {
+    console.error("Cannot get project: Firestore is not initialized.");
+    return undefined;
+  }
   const ref = db.collection('projects').doc(id)
   const snap = await ref.get()
 
