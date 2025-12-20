@@ -7,13 +7,9 @@ import {
   getDocs,
   doc,
   getDoc,
-  addDoc,
-  serverTimestamp,
   query,
   where,
-  orderBy,
   Timestamp,
-  updateDoc,
 } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
 import { initializeFirebase } from "@/firebase";
@@ -127,70 +123,4 @@ export async function getProjectById(id: string): Promise<Project | undefined> {
     console.error("Error fetching project:", error);
     return undefined;
   }
-}
-
-type ProjectCreationData = {
-    prompt: string;
-    status: 'pending';
-}
-
-/**
- * Save a new project with initial data.
- */
-export async function saveProject(
-  userId: string,
-  projectData: ProjectCreationData
-): Promise<{id: string}> {
-  const { db } = getFirebaseClient();
-
-  const payload = {
-    ...projectData,
-    userId: userId,
-    createdAt: serverTimestamp(),
-  };
-
-  try {
-    const docRef = await addDoc(collection(db, "projects"), payload);
-    return { id: docRef.id };
-  } catch (error) {
-    if ((error as any).code === 'permission-denied' || (error as any).code === 'failed-precondition') {
-        const permissionError = new FirestorePermissionError({
-          path: "projects",
-          operation: "create",
-          requestResourceData: payload,
-        });
-        errorEmitter.emit("permission-error", permissionError);
-        throw permissionError;
-    }
-    console.error("Error saving new project:", error);
-    throw error;
-  }
-}
-
-
-/**
- * Update an existing project document.
- */
-export async function updateProject(
-    projectId: string,
-    data: Partial<Project>
-): Promise<void> {
-    const { db } = getFirebaseClient();
-    const projectRef = doc(db, 'projects', projectId);
-    
-    try {
-        await updateDoc(projectRef, data);
-    } catch(error) {
-        if ((error as any).code === 'permission-denied' || (error as any).code === 'failed-precondition') {
-            const permissionError = new FirestorePermissionError({
-              path: `projects/${projectId}`,
-              operation: "update",
-              requestResourceData: data,
-            });
-            errorEmitter.emit("permission-error", permissionError);
-            throw permissionError;
-        }
-        console.error("Error updating project:", error);
-        throw error;
-    }
 }
