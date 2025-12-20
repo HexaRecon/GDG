@@ -53,21 +53,10 @@ export function DownloadButton({ project }: DownloadButtonProps) {
       const frontendFolder = projectFolder.folder('frontend')
       parseAndAddFiles(frontendFolder, project.frontendCode || '')
 
-      // Add devops files (root level)
-      parseAndAddFiles(projectFolder, project.devopsConfig || '', true)
+      // Add devops files
+      const devopsFolder = projectFolder.folder('devops')
+      parseAndAddFiles(devopsFolder, project.devopsConfig || '', true)
       
-      // Add k8s files
-      const k8sFolder = projectFolder.folder('k8s')
-      const devopsFiles = project.devopsConfig?.split('---').filter(s => s.includes('k8s/')) || []
-      devopsFiles.forEach(filePart => {
-        const pathMatch = filePart.match(/# File: (k8s\/[^\n]+)/)
-        if (pathMatch) {
-            const path = pathMatch[1].replace('k8s/', '').trim()
-            const content = filePart.replace(/# File: k8s\/[^\n]+\n\n/g, '')
-            k8sFolder?.file(path, content)
-        }
-      })
-
       // Add monitoring files
       const monitoringFolder = projectFolder.folder('monitoring')
       parseAndAddFiles(monitoringFolder, project.monitoringConfig || '', true)

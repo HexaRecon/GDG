@@ -78,7 +78,7 @@ export function PromptForm() {
             (document.querySelector('[name="prompt"]') as HTMLTextAreaElement)
               ?.value || 'Untitled Project',
           userId: user.uid,
-          status: 'pending',
+          status: 'pending' as const,
           createdAt: serverTimestamp(),
           error: '',
         }
@@ -148,7 +148,7 @@ export function PromptForm() {
     <form action={formAction} className="space-y-4">
       <Textarea
         name="prompt"
-        placeholder="e.g., 'a blog platform with user authentication and markdown support'"
+        placeholder="e.g., 'a task management microservice platform'"
         className="min-h-[120px] resize-none p-4 text-base"
         required
       />

@@ -5,24 +5,13 @@ import { z } from 'zod'
 // This file is now refactored to align with the new, comprehensive generation architecture.
 // It generates a complete, multi-file, production-ready codebase based on a prompt.
 
-// Define the structure for a single file
-const FileSchema = z.object({
-  path: z.string(),
-  content: z.string(),
-})
-
-// Define the structure for a service component (e.g., backend, frontend)
-const ServiceComponentSchema = z.object({
-  files: z.record(z.string()), // path -> content
-})
-
 // Define the overall project schema
 const ProjectOutputSchema = z.object({
-  backend: ServiceComponentSchema,
-  frontend: ServiceComponentSchema,
-  devops: ServiceComponentSchema,
-  monitoring: ServiceComponentSchema,
-  docs: ServiceComponentSchema,
+  backend: z.object({ files: z.record(z.string()) }),
+  frontend: z.object({ files: z.record(z.string()) }),
+  devops: z.object({ files: z.record(z.string()) }),
+  monitoring: z.object({ files: z.record(z.string()) }),
+  docs: z.object({ files: z.record(z.string()) }),
 })
 
 export type ProjectOutput = z.infer<typeof ProjectOutputSchema>
@@ -244,13 +233,13 @@ PORT=3001
 NODE_ENV=development
 `
   return {
-    'package.json': backendPackageJson,
-    'server.js': serverJs,
-    '.env.example': dotEnvExample,
-    'src/routes/taskRoutes.js': taskRoutesJs,
-    'src/controllers/taskController.js': taskControllerJs,
-    'src/services/taskService.js': taskServiceJs,
-    'src/middleware/errorHandler.js': errorHandlerJs,
+    'backend/package.json': backendPackageJson,
+    'backend/server.js': serverJs,
+    'backend/.env.example': dotEnvExample,
+    'backend/src/routes/taskRoutes.js': taskRoutesJs,
+    'backend/src/controllers/taskController.js': taskControllerJs,
+    'backend/src/services/taskService.js': taskServiceJs,
+    'backend/src/middleware/errorHandler.js': errorHandlerJs,
   }
 }
 
@@ -1243,29 +1232,29 @@ function useToast() {
 export { useToast, toast }`
 
   return {
-    'package.json': frontendPackageJson,
-    'next.config.js': nextConfigJs,
-    'app/globals.css': globalsCss,
-    'app/layout.tsx': layoutTsx,
-    'app/page.tsx': pageTsx,
-    'lib/api.ts': apiTs,
-    'lib/utils.ts': utilsTs,
-    'components/task-board.tsx': taskBoardTsx,
-    'components/task-card.tsx': taskCardTsx,
-    'components/task-form.tsx': taskFormTsx,
-    'components/add-task-dialog.tsx': addTaskDialogTsx,
-    'components/edit-task-dialog.tsx': editTaskDialogTsx,
-    'components/ui/button.tsx': buttonTsx,
-    'components/ui/card.tsx': cardTsx,
-    'components/ui/dialog.tsx': dialogTsx,
-    'components/ui/form.tsx': formTsx,
-    'components/ui/input.tsx': inputTsx,
-    'components/ui/label.tsx': labelTsx,
-    'components/ui/select.tsx': selectTsx,
-    'components/ui/textarea.tsx': textareaTsx,
-    'components/ui/toast.tsx': toastTsx,
-    'components/ui/toaster.tsx': toasterTsx,
-    'components/ui/use-toast.ts': useToastTs,
+    'frontend/package.json': frontendPackageJson,
+    'frontend/next.config.js': nextConfigJs,
+    'frontend/app/globals.css': globalsCss,
+    'frontend/app/layout.tsx': layoutTsx,
+    'frontend/app/page.tsx': pageTsx,
+    'frontend/lib/api.ts': apiTs,
+    'frontend/lib/utils.ts': utilsTs,
+    'frontend/components/task-board.tsx': taskBoardTsx,
+    'frontend/components/task-card.tsx': taskCardTsx,
+    'frontend/components/task-form.tsx': taskFormTsx,
+    'frontend/components/add-task-dialog.tsx': addTaskDialogTsx,
+    'frontend/components/edit-task-dialog.tsx': editTaskDialogTsx,
+    'frontend/components/ui/button.tsx': buttonTsx,
+    'frontend/components/ui/card.tsx': cardTsx,
+    'frontend/components/ui/dialog.tsx': dialogTsx,
+    'frontend/components/ui/form.tsx': formTsx,
+    'frontend/components/ui/input.tsx': inputTsx,
+    'frontend/components/ui/label.tsx': labelTsx,
+    'frontend/components/ui/select.tsx': selectTsx,
+    'frontend/components/ui/textarea.tsx': textareaTsx,
+    'frontend/components/ui/toast.tsx': toastTsx,
+    'frontend/components/ui/toaster.tsx': toasterTsx,
+    'frontend/components/ui/use-toast.ts': useToastTs,
   }
 }
 
@@ -1508,17 +1497,17 @@ data:
   DATABASE_URL: c3VwZXJzZWNyZXQ=
 `
   return {
-    'backend/Dockerfile': backendDockerfile,
-    'frontend/Dockerfile': frontendDockerfile,
-    'docker-compose.yml': dockerComposeYml,
-    'k8s/namespace.yaml': k8sNamespace,
-    'k8s/backend-deployment.yaml': k8sBackendDeployment,
-    'k8s/backend-service.yaml': k8sBackendService,
-    'k8s/frontend-deployment.yaml': k8sFrontendDeployment,
-    'k8s/frontend-service.yaml': k8sFrontendService,
-    'k8s/ingress.yaml': k8sIngress,
-    'k8s/configmap.yaml': k8sConfigmap,
-    'k8s/secret.yaml': k8sSecret,
+    'devops/backend/Dockerfile': backendDockerfile,
+    'devops/frontend/Dockerfile': frontendDockerfile,
+    'devops/docker-compose.yml': dockerComposeYml,
+    'devops/k8s/namespace.yaml': k8sNamespace,
+    'devops/k8s/backend-deployment.yaml': k8sBackendDeployment,
+    'devops/k8s/backend-service.yaml': k8sBackendService,
+    'devops/k8s/frontend-deployment.yaml': k8sFrontendDeployment,
+    'devops/k8s/frontend-service.yaml': k8sFrontendService,
+    'devops/k8s/ingress.yaml': k8sIngress,
+    'devops/k8s/configmap.yaml': k8sConfigmap,
+    'devops/k8s/secret.yaml': k8sSecret,
   }
 }
 
@@ -1597,7 +1586,7 @@ scrape_configs:
   "time": { "from": "now-6h", "to": "now" },
   "timepicker": {},
   "timezone": "browser",
-  "title": "Task Management Monitoring",
+  "title": "Task Management Monitoring",
   "version": 1
 }`
   const alertsYaml = `
@@ -1994,7 +1983,7 @@ export async function generateCodeFromPrompt(
 </body>
 </html>`.trim()
     }
-    
+
 
     console.log(`[GenesisAI] Step 1 Complete: Code generation finished.`)
 
