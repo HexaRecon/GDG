@@ -1,14 +1,13 @@
 'use server'
 
 import { z } from 'zod'
-import { FieldValue } from 'firebase-admin/firestore'
-import { db } from '@/firebase/admin'
+import { FieldValue, Timestamp, addDoc, doc, updateDoc, collection, getFirestore } from 'firebase/admin/firestore'
+import { db as adminDb } from '@/firebase/admin'
 import type { Project } from '@/lib/types'
-
+import { initializeFirebase } from '@/firebase'
 
 /**
- * Save a new project with initial data.
- * This is a server-only function using the Admin SDK.
+ * Save a new project with initial data using the Admin SDK.
  */
 async function saveProject(
   userId: string,
@@ -20,7 +19,7 @@ async function saveProject(
     createdAt: FieldValue.serverTimestamp(),
   }
 
-  const docRef = await db.collection('projects').add(payload)
+  const docRef = await addDoc(collection(adminDb, 'projects'), payload)
   return { id: docRef.id }
 }
 
@@ -29,11 +28,12 @@ async function saveProject(
  */
 async function updateProject(
   projectId: string,
-  data: Partial<Omit<Project, 'id'>>
+  data: Partial<Omit<Project, 'id' | 'createdAt'>>
 ): Promise<void> {
-  const projectRef = db.collection('projects').doc(projectId)
-  await projectRef.update(data)
+  const projectRef = doc(adminDb, 'projects', projectId)
+  await updateDoc(projectRef, data)
 }
+
 
 interface FormState {
   message: string
