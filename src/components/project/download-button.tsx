@@ -11,6 +11,27 @@ interface DownloadButtonProps {
   project: Project
 }
 
+function parseAndAddFiles(zipFolder: JSZip | null, fileContent: string, isDevOpsOrDocs = false) {
+  if (!zipFolder || !fileContent) return
+
+  const fileSeparator = isDevOpsOrDocs ? /# File: /g : /\/\/ File: /g
+  const sections = fileContent.split(fileSeparator).filter(Boolean)
+
+  sections.forEach((section) => {
+    const lines = section.split('\\n')
+    const filePath = lines[0]?.trim()
+    if (!filePath) return
+
+    const content = lines.slice(2).join('\\n')
+    const cleanedPath = filePath.replace(/---/g, '').trim()
+
+    if (cleanedPath) {
+      zipFolder.file(cleanedPath, content)
+    }
+  })
+}
+
+
 export function DownloadButton({ project }: DownloadButtonProps) {
   const [isZipping, setIsZipping] = useState(false)
 
@@ -18,99 +39,46 @@ export function DownloadButton({ project }: DownloadButtonProps) {
     setIsZipping(true)
     try {
       const zip = new JSZip()
-      const projectFolder = zip.folder(project.prompt.toLowerCase().replace(/\s+/g, '-').slice(0, 30) || 'my-generated-service');
+      const projectFolder = zip.folder(project.prompt.toLowerCase().replace(/\\s+/g, '-').slice(0, 30) || 'my-generated-service');
 
       if (!projectFolder) {
         throw new Error("Could not create project folder in zip.");
       }
 
-      // Add backend code
-      const backendFolder = projectFolder.folder('backend');
-      backendFolder?.file('index.js', project.backendCode || '');
-      const backendPackageJson = `
-{
-  "name": "backend",
-  "version": "1.0.0",
-  "description": "Backend for ${project.prompt}",
-  "main": "index.js",
-  "scripts": {
-    "start": "node index.js"
-  },
-  "dependencies": {
-    "express": "^4.18.2",
-    "cors": "^2.8.5"
-  }
-}
-`.trim();
-      backendFolder?.file('package.json', backendPackageJson);
-      if (project.devopsConfig) {
-        const dockerfileContent = project.devopsConfig.split('---')[0]?.replace('# backend/Dockerfile', '').trim();
-        if (dockerfileContent) {
-            backendFolder?.file('Dockerfile', dockerfileContent);
-        }
-      }
-
-
-      // Add frontend code
-      const frontendFolder = projectFolder.folder('frontend');
-      frontendFolder?.file('App.js', project.frontendCode || '');
-      const frontendPackageJson = `
-{
-  "name": "frontend",
-  "version": "1.0.0",
-  "private": true,
-  "dependencies": {
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
-    "react-scripts": "5.0.1"
-  },
-  "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build"
-  },
-   "browserslist": {
-    "production": [
-      ">0.2%",
-      "not dead",
-      "not op_mini all"
-    ],
-    "development": [
-      "last 1 chrome version",
-      "last 1 firefox version",
-      "last 1 safari version"
-    ]
-  }
-}
-      `.trim();
-      frontendFolder?.file('package.json', frontendPackageJson);
-       if (project.devopsConfig) {
-        const dockerfileContent = project.devopsConfig.split('---')[1]?.replace('# frontend/Dockerfile', '').trim();
-        if (dockerfileContent) {
-            frontendFolder?.file('Dockerfile', dockerfileContent);
-        }
-      }
-
-      // Add docker-compose
-      if (project.devopsConfig) {
-          const composeContent = project.devopsConfig.split('---')[2]?.replace("# docker-compose.yml", "").trim();
-          if (composeContent) {
-              projectFolder.file('docker-compose.yml', composeContent);
-          }
-      }
+      // Add backend files
+      const backendFolder = projectFolder.folder('backend')
+      parseAndAddFiles(backendFolder, project.backendCode || '')
       
-      // Add k8s manifests
-      if (project.monitoringConfig) {
-        const k8sFolder = projectFolder.folder('k8s');
-        k8sFolder?.file('deployment.yaml', project.monitoringConfig.replace('# k8s/deployment.yaml', '').trim());
-      }
+      // Add frontend files
+      const frontendFolder = projectFolder.folder('frontend')
+      parseAndAddFiles(frontendFolder, project.frontendCode || '')
 
+      // Add devops files (root level)
+      parseAndAddFiles(projectFolder, project.devopsConfig || '', true)
+      
+      // Add k8s files
+      const k8sFolder = projectFolder.folder('k8s')
+      const devopsFiles = project.devopsConfig?.split('---').filter(s => s.includes('k8s/')) || []
+      devopsFiles.forEach(filePart => {
+        const pathMatch = filePart.match(/# File: (k8s\\/[^\\n]+)/)
+        if (pathMatch) {
+            const path = pathMatch[1].replace('k8s/', '').trim()
+            const content = filePart.replace(/# File: k8s\\/[^\\n]+\\n\\n/g, '')
+            k8sFolder?.file(path, content)
+        }
+      })
 
-      // Add Documentation
-      projectFolder.file('README.md', project.documentation || '')
+      // Add monitoring files
+      const monitoringFolder = projectFolder.folder('monitoring')
+      parseAndAddFiles(monitoringFolder, project.monitoringConfig || '', true)
+      
+      // Add Documentation files
+      const docsFolder = projectFolder.folder('docs')
+      parseAndAddFiles(docsFolder, project.documentation || '', true)
       
       // Generate and save the zip file
       const content = await zip.generateAsync({ type: 'blob' })
-      const projectName = project.prompt.toLowerCase().replace(/\s+/g, '-').slice(0, 20)
+      const projectName = project.prompt.toLowerCase().replace(/\\s+/g, '-').slice(0, 20)
       saveAs(content, `${projectName}-service.zip`)
     } catch (error) {
       console.error('Error creating zip file:', error)

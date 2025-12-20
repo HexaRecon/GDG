@@ -28,7 +28,6 @@ export default function ProjectPage() {
   useEffect(() => {
     if (authLoading) return;
     if (!user) {
-      // User not logged in, handle accordingly, maybe redirect
       setLoading(false);
       return;
     }
