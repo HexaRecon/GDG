@@ -1,10 +1,9 @@
 'use server'
 
 import { z } from 'zod'
-import { FieldValue, Timestamp, addDoc, doc, updateDoc, collection, getFirestore } from 'firebase/admin/firestore'
+import { FieldValue, addDoc, doc, updateDoc, collection } from 'firebase-admin/firestore'
 import { db as adminDb } from '@/firebase/admin'
 import type { Project } from '@/lib/types'
-import { initializeFirebase } from '@/firebase'
 
 /**
  * Save a new project with initial data using the Admin SDK.
